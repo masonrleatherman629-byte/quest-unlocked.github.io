@@ -11,4 +11,4 @@ SITE_URL = "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/
 GH_STORAGE_REPO = "masonrleatherman629-byte/quest-unlocked-storage"
 GH_STORAGE_BRANCH = "main"
 ALLOWED_ORIGINS = "https://masonrleatherman629-byte.github.io"
-ADMIN_GITHUB_USERS = "masonrleatherman629-byte"
+ADMIN_EMAILS = "REPLACE_WITH_YOUR_GOOGLE_EMAIL"
