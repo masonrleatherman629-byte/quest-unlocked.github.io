@@ -4,6 +4,11 @@ const AuthContext = createContext(null);
 
 // GitHub Pages is static hosting: there is no authentication server. Keep the
 // existing UI consumers stable while clearly treating every visitor as signed out.
+export const authQuery = {
+  queryKey: ["auth", "me"],
+  queryFn: async () => ({ user: null, error: null }),
+};
+
 export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
