@@ -123,7 +123,7 @@ export default {
         const user = { id: profile.id, login: profile.login, name: profile.name || profile.login, avatar_url: profile.avatar_url, admin: admins.includes((profile.login || "").toLowerCase()) };
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
-        return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL) + ", " + clearCookie("qu_oauth_state"), "cache-control": "no-store" } });
+        return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
       }
 
       if (url.pathname === "/api/auth/me" && request.method === "GET") {
@@ -155,7 +155,26 @@ export default {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ message: "Upload " + filename, content, branch: env.GH_STORAGE_BRANCH || "main" }),
         });
-        return json({ path, name: file.name, size: file.size, sha: result.content?.sha, url: result.content?.download_url }, 201, headers);
+        return json({ path, name: file.name, size: file.size, sha: result.content?.sha, url: url.origin + "/api/files/" + path.split("/").map(encodeURIComponent).join("/") }, 201, headers);
+      }
+
+      if (url.pathname.startsWith("/api/files/") && request.method === "GET") {
+        const encoded = url.pathname.slice("/api/files/".length);
+        const path = safePath(encoded.split("/").map((part) => decodeURIComponent(part)).join("/"));
+        if (!path || !path.startsWith("uploads/")) return json({ error: "File not found." }, 404, headers);
+        const repo = storageRepo(env);
+        const rawUrl = "https://raw.githubusercontent.com/" + repo + "/" + (env.GH_STORAGE_BRANCH || "main") + "/" + path.split("/").map(encodeURIComponent).join("/");
+        const fileResponse = await fetch(rawUrl, { headers: { authorization: "Bearer " + env.GH_STORAGE_TOKEN, "user-agent": "Quest-Unlocked-Storage" } });
+        if (!fileResponse.ok) return json({ error: "File not found." }, fileResponse.status === 404 ? 404 : 502, headers);
+        const filename = path.split("/").pop().replace(/["\\r\\n]/g, "");
+        return new Response(fileResponse.body, { status: 200, headers: {
+          ...headers,
+          "content-type": fileResponse.headers.get("content-type") || "application/octet-stream",
+          "content-length": fileResponse.headers.get("content-length") || "",
+          "content-disposition": 'attachment; filename="' + filename + '"',
+          "cache-control": "public, max-age=300",
+          "x-content-type-options": "nosniff",
+        }});
       }
 
       if (url.pathname === "/api/storage/files" && request.method === "GET") {
