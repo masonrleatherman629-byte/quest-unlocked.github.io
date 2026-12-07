@@ -78,6 +78,11 @@ export default {
     const headers = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
+    if (["POST", "PUT", "DELETE", "PATCH"].includes(request.method)) {
+      const origin = request.headers.get("Origin") || "";
+      const allowed = (env.ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean);
+      if (!allowed.includes(origin)) return json({ error: "Origin not allowed." }, 403, headers);
+    }
     try {
       if (url.pathname === "/api/health" && request.method === "GET") {
         return json({ ok: true, service: "quest-unlocked-api" }, 200, headers);
@@ -92,12 +97,12 @@ export default {
         redirect.searchParams.set("redirect_uri", env.GITHUB_CALLBACK_URL || new URL("/api/auth/callback", url.origin).toString());
         redirect.searchParams.set("scope", "read:user user:email");
         redirect.searchParams.set("state", state);
-        return Response.redirect(redirect.toString(), 302);
+        return new Response(null, { status: 302, headers: { location: redirect.toString(), "set-cookie": setCookie("qu_oauth_state", state, 600), "cache-control": "no-store" } });
       }
 
       if (url.pathname === "/api/auth/callback" && request.method === "GET") {
         const state = url.searchParams.get("state") || "";
-        if (!state || !(await env.SESSIONS.get("oauth:" + state))) return json({ error: "Invalid or expired sign-in request." }, 400, headers);
+        if (!state || state !== cookie(request, "qu_oauth_state") || !(await env.SESSIONS.get("oauth:" + state))) return json({ error: "Invalid or expired sign-in request." }, 400, headers);
         await env.SESSIONS.delete("oauth:" + state);
         const code = url.searchParams.get("code");
         if (!code) return json({ error: "GitHub did not return an authorization code." }, 400, headers);
@@ -118,7 +123,7 @@ export default {
         const user = { id: profile.id, login: profile.login, name: profile.name || profile.login, avatar_url: profile.avatar_url, admin: admins.includes((profile.login || "").toLowerCase()) };
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
-        return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
+        return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL) + ", " + clearCookie("qu_oauth_state"), "cache-control": "no-store" } });
       }
 
       if (url.pathname === "/api/auth/me" && request.method === "GET") {
