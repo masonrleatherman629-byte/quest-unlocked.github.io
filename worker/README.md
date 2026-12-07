@@ -14,7 +14,7 @@ GitHub Pages hosts the frontend. This Worker handles Google sign-in and secure w
 2. Add the Worker callback URL to **Authorized redirect URIs**:
    `https://YOUR-WORKER.workers.dev/api/auth/callback`
 3. Add the deployed site origin to **Authorized JavaScript origins** only if Google requests it; the OAuth redirect flow itself uses the callback URL.
-4. In `wrangler.toml`, replace `REPLACE_WITH_YOUR_GOOGLE_EMAIL` in `ADMIN_EMAILS` with the exact Google account email that should be an administrator. Additional admin emails can be comma-separated.
+4. Set the administrator email as a Worker secret (not in the public repository): run `npx wrangler secret put ADMIN_EMAILS` and enter the exact Google account email. Additional admin emails can be comma-separated.
 
 ## Cloudflare setup
 
