@@ -3,7 +3,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-const pagesBase = "/quest-unlocked.github.io";
+const pagesBase = "";
 
 function base44VirtualStub() {
   return {
@@ -23,7 +23,7 @@ function base44VirtualStub() {
 }
 
 export default defineConfig({
-  base: pagesBase + "/",
+  base: "/",
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
