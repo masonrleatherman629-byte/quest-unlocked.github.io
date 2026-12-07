@@ -45,5 +45,3 @@ export default defineConfig({
     react(),
   ],
 });
-
-// Quest Unlocked backend API health check endpoint
