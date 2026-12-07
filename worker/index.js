@@ -33,7 +33,7 @@ function randomId() {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 function safePath(value) {
-  const path = (value || "").replace(/^\\/+/, "");
+  const path = (value || "").replace(/^\/+/, "");
   if (!path || path.split("/").some((part) => !part || part === "." || part === "..") || path.includes("\\")) return null;
   return path;
 }
