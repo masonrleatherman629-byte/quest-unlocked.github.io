@@ -1,34 +1,48 @@
 # Quest Unlocked API (Cloudflare Worker)
 
-This Worker is the secure API companion for the GitHub Pages frontend. GitHub Pages remains the static website host; this Worker handles GitHub OAuth sessions and private GitHub Storage repository operations.
+GitHub Pages hosts the frontend. This Worker handles Google sign-in and secure writes to a separate GitHub repository used as public file storage.
 
-## Required setup
+## Public file storage
 
-1. Create a **private** GitHub repository named `quest-unlocked-storage` under the same GitHub account.
-2. Create a fine-grained GitHub token restricted to that storage repository with **Contents: Read and write** and **Metadata: Read-only**. Do not put this token in website code or GitHub Pages files.
-3. Create a GitHub OAuth App. Set its callback URL to `https://YOUR-WORKER.workers.dev/api/auth/callback`. Use the Worker hostname after deployment.
-4. Create a Cloudflare KV namespace named `quest-unlocked-sessions`; copy its namespace ID into `wrangler.toml`.
-5. In this directory, install Wrangler and deploy:
-   `npx wrangler deploy`
-6. Add Worker secrets:
-   - `GITHUB_CLIENT_ID`
-   - `GITHUB_CLIENT_SECRET`
+1. Create a **public** GitHub repository named `quest-unlocked-storage` under `masonrleatherman629-byte` (or change `GH_STORAGE_REPO` in `wrangler.toml`).
+2. Files uploaded here are public and can be downloaded by anyone. Only signed-in administrators can upload, edit, or delete through this API.
+3. Create a fine-grained GitHub token restricted to that storage repository with **Contents: Read and write** and **Metadata: Read-only**. Keep it only as a Worker secret.
+
+## Google sign-in
+
+1. In Google Cloud Console, create an OAuth client ID of type **Web application**.
+2. Add the Worker callback URL to **Authorized redirect URIs**:
+   `https://YOUR-WORKER.workers.dev/api/auth/callback`
+3. Add the deployed site origin to **Authorized JavaScript origins** only if Google requests it; the OAuth redirect flow itself uses the callback URL.
+4. In `wrangler.toml`, replace `REPLACE_WITH_YOUR_GOOGLE_EMAIL` in `ADMIN_EMAILS` with the exact Google account email that should be an administrator. Additional admin emails can be comma-separated.
+
+## Cloudflare setup
+
+1. Create a KV namespace named `quest-unlocked-sessions`; put its namespace ID in `wrangler.toml` instead of `REPLACE_WITH_KV_NAMESPACE_ID`.
+2. Set `SITE_URL`, `GH_STORAGE_REPO`, and `ALLOWED_ORIGINS` in `wrangler.toml` to your actual deployment values.
+3. From this folder, deploy with `npx wrangler deploy`.
+4. Add these Worker secrets (never put them in frontend code):
+   - `GOOGLE_CLIENT_ID`
+   - `GOOGLE_CLIENT_SECRET`
+   - `GOOGLE_CALLBACK_URL` (exact callback URL above)
    - `GH_STORAGE_TOKEN`
-   - `GITHUB_CALLBACK_URL` (the exact OAuth callback URL)
-7. Change `SITE_URL`, `GH_STORAGE_REPO`, `ADMIN_GITHUB_USERS`, and `ALLOWED_ORIGINS` in `wrangler.toml` to the real values, then redeploy.
+5. Set the GitHub Pages repository variable `VITE_API_BASE` to the Worker base URL, e.g. `https://YOUR-WORKER.workers.dev`, then rerun the Pages workflow.
 
-## API
+## API routes
 
 - `GET /api/health` — health check.
-- `GET /api/auth/login` — begin GitHub OAuth.
-- `GET /api/auth/callback` — OAuth callback; creates a secure HttpOnly session cookie.
+- `GET /api/auth/login` — begin Google OAuth.
+- `GET /api/auth/callback` — verify Google identity and create an HttpOnly session.
 - `GET /api/auth/me` — current session.
 - `POST /api/auth/logout` — end session.
-- `POST /api/uploads` — admin-only multipart upload (20 MB maximum) to the private storage repository.
+- `POST /api/uploads` — admin-only upload (20 MB maximum) to the public storage repository.
+- `GET /api/files/uploads/...` — public download endpoint; no sign-in required.
 - `GET /api/storage/files?path=uploads` — admin-only directory listing.
 - `PUT /api/storage/file` — admin-only text-file create/update.
 - `DELETE /api/storage/file?path=...` — admin-only delete.
 
-## Important
+## Important limitations
 
-This API is the secure storage/authentication foundation, not a complete port of all Base44 data operations yet. The existing app's server functions, game catalogue, votes, downloads, publishers, bundles, requests, and moderation flows still need to be migrated to Worker endpoints and imported into GitHub Storage before every old feature is live. The GitHub OAuth app signs users in with GitHub; admin access is granted only to usernames in `ADMIN_GITHUB_USERS`. Never expose the storage token in frontend environment variables.
+A public GitHub repository means uploaded files are publicly accessible, including through GitHub itself. The Worker protects write operations, not public visibility. GitHub is repository-backed file storage, not a general-purpose object-storage service; keep uploads modest and avoid frequent large-file writes.
+
+This is the authentication and file-storage foundation, not yet a complete migration of the old Base44 backend. Existing catalogue, votes, download tracking, publishers, bundles, requests, and moderation features still need their API/data migration before every original feature is live.
