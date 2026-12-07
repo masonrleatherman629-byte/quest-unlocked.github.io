@@ -30,11 +30,11 @@ function clearCookie(name) {
 }
 function randomId() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 function safePath(value) {
   const path = (value || "").replace(/^\\/+/, "");
-  if (!path || path.split("/").some((part) => !part || part === "." || part === "..") || path.includes("\\\\")) return null;
+  if (!path || path.split("/").some((part) => !part || part === "." || part === "..") || path.includes("\\")) return null;
   return path;
 }
 function safeName(value) {
@@ -69,7 +69,7 @@ async function requireUser(request, env, admin = false) {
   return { user };
 }
 function storageRepo(env) {
-  if (!env.GH_STORAGE_REPO || !/^[^/]+\\/[^/]+$/.test(env.GH_STORAGE_REPO)) throw new Error("GH_STORAGE_REPO is not configured.");
+  if (!env.GH_STORAGE_REPO || !/^[^/]+\/[^/]+$/.test(env.GH_STORAGE_REPO)) throw new Error("GH_STORAGE_REPO is not configured.");
   return env.GH_STORAGE_REPO;
 }
 
@@ -169,7 +169,7 @@ export default {
         const rawUrl = "https://raw.githubusercontent.com/" + repo + "/" + (env.GH_STORAGE_BRANCH || "main") + "/" + path.split("/").map(encodeURIComponent).join("/");
         const fileResponse = await fetch(rawUrl, { headers: { authorization: "Bearer " + env.GH_STORAGE_TOKEN, "user-agent": "Quest-Unlocked-Storage" } });
         if (!fileResponse.ok) return json({ error: "File not found." }, fileResponse.status === 404 ? 404 : 502, headers);
-        const filename = path.split("/").pop().replace(/["\\r\\n]/g, "");
+        const filename = path.split("/").pop().replace(/["\r\n]/g, "");
         return new Response(fileResponse.body, { status: 200, headers: {
           ...headers,
           "content-type": fileResponse.headers.get("content-type") || "application/octet-stream",
