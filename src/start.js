@@ -1,10 +1,9 @@
 import { createStart } from "@tanstack/react-start";
 import { authMiddleware, base44RequestMiddleware } from "@/lib/auth-middleware";
-import { errorCaptureFunctionMiddleware, errorCaptureRequestMiddleware } from "@/lib/error-capture";
 
-// Every server function and server route gets `context.getBase44()`, acting as the visitor.
-// Error capture goes first, so it sees what the other middlewares and the handlers throw.
+// GitHub Pages is a static host, so Cloudflare-specific server error reporting is
+// intentionally excluded from the Pages build. The API remains on the separate Worker.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorCaptureRequestMiddleware, base44RequestMiddleware],
-  functionMiddleware: [errorCaptureFunctionMiddleware, authMiddleware],
+  requestMiddleware: [base44RequestMiddleware],
+  functionMiddleware: [authMiddleware],
 }));
