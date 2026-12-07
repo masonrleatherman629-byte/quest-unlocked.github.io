@@ -4,7 +4,7 @@ export function apiUrl(path) {
   if (!configuredApi) {
     throw new Error("The Quest Unlocked API URL has not been configured. Set the VITE_API_BASE repository variable and rebuild the site.");
   }
-  return configuredApi.replace(/\\/$/, "") + path;
+  return configuredApi.replace(/\/$/, "") + path;
 }
 
 export async function apiFetch(path, options = {}) {
