@@ -18,4 +18,6 @@ npm run build
 
 GitHub Pages serves static files only. It does not run server functions, API routes, authentication services, database operations, private secrets, or file-upload endpoints.
 
-The current GitHub Pages edition therefore disables sign-in and server-backed management. Game listings and live database content must be exported into static data files before they can appear in the public catalogue. Do not add credentials or private API keys to client-side files.
+The frontend is hosted on GitHub Pages. A companion Cloudflare Worker in `worker/` provides GitHub OAuth sessions and a private GitHub storage repository for uploaded files. Set the GitHub Actions repository variable `VITE_API_BASE` to the deployed Worker URL before rebuilding the Pages site.
+
+The Worker is a backend foundation; the existing Base44 server-function layer and all data models still need migration before the complete catalogue, admin tools, voting, requests, and other backend features are restored. See `worker/README.md` for setup. Never place the GitHub storage token in frontend code.
