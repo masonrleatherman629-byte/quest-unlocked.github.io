@@ -13,7 +13,7 @@ function base44VirtualStub() {
     },
     load(id) {
       if (id === "\0base44:document") {
-        return "export default function Base44Document() { return null; } export const HeadContent = () => null; export const Scripts = () => null;";
+        return "export default function Base44Document() { return null; } export const HeadContent = () => null; export const Scripts = () => null; export const Base44Scripts = () => null;";
       }
       if (id.startsWith("\0base44:")) {
         return "export const secrets = { get: () => '' }; export default {};";
