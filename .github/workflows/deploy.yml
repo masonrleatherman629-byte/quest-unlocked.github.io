@@ -24,7 +24,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm install --legacy-peer-deps
-      - run: npm run build
+      - name: Build static frontend
+        run: npm run build
+        env:
+          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
       - name: Prepare GitHub Pages files
         run: |
           test -f dist/client/_shell.html
