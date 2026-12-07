@@ -1,16 +1,15 @@
 import { fileURLToPath, URL } from "node:url";
-import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+
+const pagesBase = "/quest-unlocked.github.io";
 
 function base44VirtualStub() {
   return {
     name: "base44-virtual-stub",
     resolveId(id) {
-      if (id.startsWith("base44:")) {
-        return "\0" + id;
-      }
+      if (id.startsWith("base44:")) return "\0" + id;
     },
     load(id) {
       if (id === "\0base44:document") {
@@ -24,6 +23,7 @@ function base44VirtualStub() {
 }
 
 export default defineConfig({
+  base: pagesBase + "/",
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
@@ -31,11 +31,15 @@ export default defineConfig({
   },
   plugins: [
     base44VirtualStub(),
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
       srcDirectory: "src",
+      router: { basepath: pagesBase },
       spa: {
         enabled: true,
+        prerender: {
+          outputPath: "index.html",
+          crawlLinks: false,
+        },
       },
     }),
     react(),
