@@ -64,7 +64,7 @@ async function currentUser(request, env) {
 }
 async function requireUser(request, env, admin = false) {
   const user = await currentUser(request, env);
-  if (!user) return { error: json({ error: "Sign in with GitHub to continue." }, 401) };
+  if (!user) return { error: json({ error: "Sign in with Google to continue." }, 401) };
   if (admin && !user.admin) return { error: json({ error: "Administrator permission required." }, 403) };
   return { user };
 }
@@ -89,14 +89,16 @@ export default {
       }
 
       if (url.pathname === "/api/auth/login" && request.method === "GET") {
-        if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.SESSIONS) throw new Error("GitHub OAuth or KV session configuration is missing.");
+        if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.SESSIONS) throw new Error("Google OAuth or KV session configuration is missing.");
         const state = randomId();
         await env.SESSIONS.put("oauth:" + state, "1", { expirationTtl: 600 });
-        const redirect = new URL("https://github.com/login/oauth/authorize");
-        redirect.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
-        redirect.searchParams.set("redirect_uri", env.GITHUB_CALLBACK_URL || new URL("/api/auth/callback", url.origin).toString());
-        redirect.searchParams.set("scope", "read:user user:email");
+        const redirect = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        redirect.searchParams.set("client_id", env.GOOGLE_CLIENT_ID);
+        redirect.searchParams.set("redirect_uri", env.GOOGLE_CALLBACK_URL || new URL("/api/auth/callback", url.origin).toString());
+        redirect.searchParams.set("response_type", "code");
+        redirect.searchParams.set("scope", "openid email profile");
         redirect.searchParams.set("state", state);
+        redirect.searchParams.set("prompt", "select_account");
         return new Response(null, { status: 302, headers: { location: redirect.toString(), "set-cookie": setCookie("qu_oauth_state", state, 600), "cache-control": "no-store" } });
       }
 
@@ -105,22 +107,23 @@ export default {
         if (!state || state !== cookie(request, "qu_oauth_state") || !(await env.SESSIONS.get("oauth:" + state))) return json({ error: "Invalid or expired sign-in request." }, 400, headers);
         await env.SESSIONS.delete("oauth:" + state);
         const code = url.searchParams.get("code");
-        if (!code) return json({ error: "GitHub did not return an authorization code." }, 400, headers);
-        const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+        if (!code) return json({ error: "Google did not return an authorization code." }, 400, headers);
+        const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
           method: "POST",
-          headers: { accept: "application/json", "content-type": "application/json" },
-          body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code }),
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: env.GOOGLE_CALLBACK_URL || new URL("/api/auth/callback", url.origin).toString(), grant_type: "authorization_code" }),
         });
         const token = await tokenResponse.json();
-        if (!token.access_token) return json({ error: "GitHub sign-in failed." }, 401, headers);
-        const profileResponse = await fetch("https://api.github.com/user", {
-          headers: { authorization: "Bearer " + token.access_token, accept: "application/vnd.github+json", "user-agent": "Quest-Unlocked" },
+        if (!token.access_token) return json({ error: "Google sign-in failed." }, 401, headers);
+        const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+          headers: { authorization: "Bearer " + token.access_token },
         });
-        if (!profileResponse.ok) return json({ error: "Could not read your GitHub profile." }, 401, headers);
+        if (!profileResponse.ok) return json({ error: "Could not read your Google profile." }, 401, headers);
         const profile = await profileResponse.json();
-        const admins = (env.ADMIN_GITHUB_USERS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+        if (!profile.email || profile.email_verified !== true) return json({ error: "A verified Google email is required." }, 403, headers);
+        const admins = (env.ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
         const sessionId = randomId();
-        const user = { id: profile.id, login: profile.login, name: profile.name || profile.login, avatar_url: profile.avatar_url, admin: admins.includes((profile.login || "").toLowerCase()) };
+        const user = { id: profile.sub, email: profile.email, name: profile.name || profile.email.split("@")[0], avatar_url: profile.picture || "", admin: admins.includes(profile.email.toLowerCase()) };
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
