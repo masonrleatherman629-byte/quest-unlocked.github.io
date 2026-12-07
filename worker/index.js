@@ -1,0 +1,203 @@
+const API_VERSION = "2022-11-28";
+const SESSION_TTL = 60 * 60 * 24 * 14;
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
+  });
+}
+
+function cors(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean);
+  const headers = { "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "Content-Type", "access-control-allow-credentials": "true", "vary": "Origin" };
+  if (allowed.includes(origin)) headers["access-control-allow-origin"] = origin;
+  return headers;
+}
+
+function cookie(request, name) {
+  const value = request.headers.get("Cookie") || "";
+  const match = value.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]*)"));
+  return match ? decodeURIComponent(match[1]) : "";
+}
+function setCookie(name, value, maxAge) {
+  return name + "=" + encodeURIComponent(value) + "; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=" + maxAge;
+}
+function clearCookie(name) {
+  return name + "=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0";
+}
+function randomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+function safePath(value) {
+  const path = (value || "").replace(/^\\/+/, "");
+  if (!path || path.split("/").some((part) => !part || part === "." || part === "..") || path.includes("\\\\")) return null;
+  return path;
+}
+function safeName(value) {
+  return (value || "upload").normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "-").replace(/-+/g, "-").slice(-120) || "upload";
+}
+async function github(path, env, options = {}) {
+  const response = await fetch("https://api.github.com" + path, {
+    ...options,
+    headers: {
+      accept: "application/vnd.github+json",
+      authorization: "Bearer " + env.GH_STORAGE_TOKEN,
+      "x-github-api-version": API_VERSION,
+      "user-agent": "Quest-Unlocked-Storage",
+      ...(options.headers || {}),
+    },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || "GitHub API request failed (" + response.status + ")");
+  return body;
+}
+async function currentUser(request, env) {
+  const id = cookie(request, "qu_session");
+  if (!id) return null;
+  const raw = await env.SESSIONS.get("session:" + id);
+  if (!raw) return null;
+  return JSON.parse(raw);
+}
+async function requireUser(request, env, admin = false) {
+  const user = await currentUser(request, env);
+  if (!user) return { error: json({ error: "Sign in with GitHub to continue." }, 401) };
+  if (admin && !user.admin) return { error: json({ error: "Administrator permission required." }, 403) };
+  return { user };
+}
+function storageRepo(env) {
+  if (!env.GH_STORAGE_REPO || !/^[^/]+\\/[^/]+$/.test(env.GH_STORAGE_REPO)) throw new Error("GH_STORAGE_REPO is not configured.");
+  return env.GH_STORAGE_REPO;
+}
+
+export default {
+  async fetch(request, env) {
+    const headers = cors(request, env);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === "/api/health" && request.method === "GET") {
+        return json({ ok: true, service: "quest-unlocked-api" }, 200, headers);
+      }
+
+      if (url.pathname === "/api/auth/login" && request.method === "GET") {
+        if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.SESSIONS) throw new Error("GitHub OAuth or KV session configuration is missing.");
+        const state = randomId();
+        await env.SESSIONS.put("oauth:" + state, "1", { expirationTtl: 600 });
+        const redirect = new URL("https://github.com/login/oauth/authorize");
+        redirect.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
+        redirect.searchParams.set("redirect_uri", env.GITHUB_CALLBACK_URL || new URL("/api/auth/callback", url.origin).toString());
+        redirect.searchParams.set("scope", "read:user user:email");
+        redirect.searchParams.set("state", state);
+        return Response.redirect(redirect.toString(), 302);
+      }
+
+      if (url.pathname === "/api/auth/callback" && request.method === "GET") {
+        const state = url.searchParams.get("state") || "";
+        if (!state || !(await env.SESSIONS.get("oauth:" + state))) return json({ error: "Invalid or expired sign-in request." }, 400, headers);
+        await env.SESSIONS.delete("oauth:" + state);
+        const code = url.searchParams.get("code");
+        if (!code) return json({ error: "GitHub did not return an authorization code." }, 400, headers);
+        const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+          method: "POST",
+          headers: { accept: "application/json", "content-type": "application/json" },
+          body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code }),
+        });
+        const token = await tokenResponse.json();
+        if (!token.access_token) return json({ error: "GitHub sign-in failed." }, 401, headers);
+        const profileResponse = await fetch("https://api.github.com/user", {
+          headers: { authorization: "Bearer " + token.access_token, accept: "application/vnd.github+json", "user-agent": "Quest-Unlocked" },
+        });
+        if (!profileResponse.ok) return json({ error: "Could not read your GitHub profile." }, 401, headers);
+        const profile = await profileResponse.json();
+        const admins = (env.ADMIN_GITHUB_USERS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+        const sessionId = randomId();
+        const user = { id: profile.id, login: profile.login, name: profile.name || profile.login, avatar_url: profile.avatar_url, admin: admins.includes((profile.login || "").toLowerCase()) };
+        await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
+        const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
+        return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
+      }
+
+      if (url.pathname === "/api/auth/me" && request.method === "GET") {
+        return json({ user: await currentUser(request, env) }, 200, headers);
+      }
+      if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+        const id = cookie(request, "qu_session");
+        if (id) await env.SESSIONS.delete("session:" + id);
+        return json({ ok: true }, 200, { ...headers, "set-cookie": clearCookie("qu_session") });
+      }
+
+      if (url.pathname === "/api/uploads" && request.method === "POST") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const form = await request.formData();
+        const file = form.get("file");
+        if (!(file instanceof File)) return json({ error: "Choose a file to upload." }, 400, headers);
+        if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) return json({ error: "Files must be between 1 byte and 20 MB." }, 413, headers);
+        const category = safeName(String(form.get("category") || "files"));
+        const filename = Date.now() + "-" + safeName(file.name);
+        const path = "uploads/" + category + "/" + filename;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const content = btoa(binary);
+        const repo = storageRepo(env);
+        const result = await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message: "Upload " + filename, content, branch: env.GH_STORAGE_BRANCH || "main" }),
+        });
+        return json({ path, name: file.name, size: file.size, sha: result.content?.sha, url: result.content?.download_url }, 201, headers);
+      }
+
+      if (url.pathname === "/api/storage/files" && request.method === "GET") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const path = safePath(url.searchParams.get("path") || "");
+        if (!path) return json({ error: "A valid folder path is required." }, 400, headers);
+        const repo = storageRepo(env);
+        const data = await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env);
+        return json(Array.isArray(data) ? data.map(({ name, path: itemPath, type, size, sha, download_url }) => ({ name, path: itemPath, type, size, sha, download_url })) : data, 200, headers);
+      }
+
+      if (url.pathname === "/api/storage/file" && request.method === "PUT") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const body = await request.json();
+        const path = safePath(body.path);
+        if (!path || typeof body.content !== "string" || body.content.length > 500000) return json({ error: "Invalid file path or content (max 500 KB text)." }, 400, headers);
+        const repo = storageRepo(env);
+        let sha;
+        try { sha = (await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env)).sha; } catch {}
+        const result = await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message: "Update " + path, content: btoa(unescape(encodeURIComponent(body.content))), branch: env.GH_STORAGE_BRANCH || "main", ...(sha ? { sha } : {}) }),
+        });
+        return json({ path, sha: result.content?.sha, url: result.content?.download_url }, 200, headers);
+      }
+
+      if (url.pathname === "/api/storage/file" && request.method === "DELETE") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const path = safePath(url.searchParams.get("path") || "");
+        if (!path) return json({ error: "A valid file path is required." }, 400, headers);
+        const repo = storageRepo(env);
+        const existing = await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env);
+        await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env, {
+          method: "DELETE",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message: "Delete " + path, sha: existing.sha, branch: env.GH_STORAGE_BRANCH || "main" }),
+        });
+        return json({ ok: true }, 200, headers);
+      }
+
+      return json({ error: "Not found." }, 404, headers);
+    } catch (error) {
+      return json({ error: error?.message || "Unexpected API error." }, 500, headers);
+    }
+  },
+};
