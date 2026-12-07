@@ -1,0 +1,47 @@
+{
+  "name": "Publisher",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Publisher or studio name"
+    },
+    "description": {
+      "type": "string",
+      "description": "Short blurb shown on the publisher page"
+    },
+    "logo_url": {
+      "type": "string",
+      "description": "Publisher logo or avatar"
+    },
+    "website_url": {
+      "type": "string",
+      "description": "Publisher website"
+    },
+    "discord_url": {
+      "type": "string",
+      "description": "Publisher community Discord invite"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

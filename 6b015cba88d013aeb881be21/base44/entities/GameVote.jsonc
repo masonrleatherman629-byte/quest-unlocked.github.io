@@ -1,0 +1,71 @@
+{
+  "name": "GameVote",
+  "type": "object",
+  "properties": {
+    "game_id": {
+      "type": "string",
+      "description": "The game this vote is about"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "Game",
+        "Multiplayer"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "Game",
+      "description": "Whether the vote is about the build itself or its multiplayer"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Working",
+        "Not Working"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ],
+      "default": "Working",
+      "description": "What the member reports"
+    }
+  },
+  "required": [
+    "game_id",
+    "kind",
+    "status"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

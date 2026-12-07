@@ -1,0 +1,90 @@
+{
+  "name": "BotConfig",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the Discord bot posts anything at all"
+    },
+    "bot_name": {
+      "type": "string",
+      "description": "Name the bot posts under"
+    },
+    "bot_avatar_url": {
+      "type": "string",
+      "description": "Picture shown next to the bot's name"
+    },
+    "updates_channel_id": {
+      "type": "string",
+      "description": "Discord channel id for game updates, digests and site news"
+    },
+    "new_games_channel_id": {
+      "type": "string",
+      "description": "Discord channel id the bot posts new games to"
+    },
+    "leaks_channel_id": {
+      "type": "string",
+      "description": "Discord channel id the bot posts leaks to"
+    },
+    "requests_channel_id": {
+      "type": "string",
+      "description": "Discord channel id the bot posts new game requests to (no ping)"
+    },
+    "refused_requests_channel_id": {
+      "type": "string",
+      "description": "Discord channel id for declined game requests (no ping)"
+    },
+    "approved_requests_channel_id": {
+      "type": "string",
+      "description": "Discord channel id for approved game requests (no ping)"
+    },
+    "deleted_requests_channel_id": {
+      "type": "string",
+      "description": "Discord channel id for deleted game requests (no ping)"
+    },
+    "include_image": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the game artwork with the bot's posts"
+    },
+    "ping_role": {
+      "type": "boolean",
+      "default": true,
+      "description": "Ping the community role with each post (not in the request channels)"
+    },
+    "updates_events": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Which events post to the updates channel: Game update, Digest, Site online"
+    },
+    "leaks_events": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Which events post to the leaks channel: New game, Game update"
+    }
+  },
+  "required": [],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

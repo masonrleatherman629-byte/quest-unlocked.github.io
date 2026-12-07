@@ -1,0 +1,58 @@
+{
+  "name": "TeamMember",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name shown under the picture"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "Admin",
+        "Helper",
+        "Tester"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple"
+      ],
+      "default": "Helper",
+      "description": "What this person does on the team"
+    },
+    "text": {
+      "type": "string",
+      "description": "Short line of text shown under the name"
+    },
+    "avatar_url": {
+      "type": "string",
+      "description": "Picture shown in the circle"
+    },
+    "order": {
+      "type": "number",
+      "description": "Position on the page, lowest first"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

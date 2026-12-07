@@ -1,0 +1,60 @@
+{
+  "name": "Comment",
+  "type": "object",
+  "properties": {
+    "game_id": {
+      "type": "string",
+      "description": "The game this comment belongs to"
+    },
+    "game_title": {
+      "type": "string",
+      "description": "Title snapshot for the community feed"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Display name of the commenter"
+    },
+    "author_avatar_url": {
+      "type": "string",
+      "description": "Picture shown next to the commenter's name"
+    },
+    "body": {
+      "type": "string",
+      "description": "Comment text"
+    }
+  },
+  "required": [
+    "game_id",
+    "body"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

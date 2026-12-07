@@ -1,0 +1,31 @@
+{
+  "name": "Download",
+  "type": "object",
+  "properties": {
+    "game_id": {
+      "type": "string",
+      "description": "The game whose build was downloaded"
+    },
+    "game_title": {
+      "type": "string",
+      "description": "Title snapshot, kept for the counts table"
+    }
+  },
+  "required": [
+    "game_id"
+  ],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

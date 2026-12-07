@@ -1,0 +1,50 @@
+{
+  "name": "Update",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Update headline"
+    },
+    "body": {
+      "type": "string",
+      "description": "What changed"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "Release",
+        "Patch",
+        "Note"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "gray"
+      ],
+      "default": "Note"
+    }
+  },
+  "required": [
+    "title",
+    "body"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

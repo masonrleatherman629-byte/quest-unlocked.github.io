@@ -1,0 +1,43 @@
+{
+  "name": "StaffMessage",
+  "type": "object",
+  "properties": {
+    "body": {
+      "type": "string",
+      "description": "What was said in the staff chat"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Display name of the staff member who sent it"
+    },
+    "author_avatar_url": {
+      "type": "string",
+      "description": "Picture shown next to the staff member's name"
+    }
+  },
+  "required": [
+    "body"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

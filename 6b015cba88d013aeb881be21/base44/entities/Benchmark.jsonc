@@ -1,0 +1,103 @@
+{
+  "name": "Benchmark",
+  "type": "object",
+  "properties": {
+    "game_id": {
+      "type": "string",
+      "description": "The library game this result was recorded on"
+    },
+    "game_title": {
+      "type": "string",
+      "description": "Title snapshot for the benchmark tables"
+    },
+    "headset": {
+      "type": "string",
+      "enum": [
+        "Quest 2",
+        "Quest 3",
+        "Quest 3S",
+        "Quest Pro"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "blue",
+        "purple"
+      ],
+      "description": "The headset the result was measured on"
+    },
+    "fps_avg": {
+      "type": "number",
+      "description": "Average frames per second"
+    },
+    "fps_low": {
+      "type": "number",
+      "description": "1% low frames per second"
+    },
+    "preset": {
+      "type": "string",
+      "enum": [
+        "Low",
+        "Medium",
+        "High",
+        "Ultra",
+        "Custom"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "green",
+        "purple"
+      ],
+      "description": "Graphics preset the build was running"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Anything that shaped the result, e.g. Link or standalone, resolution"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Display name of the member who recorded it"
+    },
+    "author_avatar_url": {
+      "type": "string",
+      "description": "Picture shown next to the member's name"
+    }
+  },
+  "required": [
+    "game_id",
+    "headset",
+    "fps_avg"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,222 @@
+{
+  "name": "VrMod",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "The flat PC game this VR option belongs to"
+    },
+    "developer": {
+      "type": "string",
+      "description": "Studio or engine shown under the title, e.g. Rockstar North or Unreal Engine"
+    },
+    "price": {
+      "type": "string",
+      "description": "Store price as shown, e.g. $10.85 or Free"
+    },
+    "cover_url": {
+      "type": "string",
+      "description": "Cover artwork for the game"
+    },
+    "mod_title": {
+      "type": "string",
+      "description": "Name of this VR option, e.g. R.E.A.L. VR Mod"
+    },
+    "mod_creator": {
+      "type": "string",
+      "description": "Who made the mod"
+    },
+    "mod_description": {
+      "type": "string",
+      "description": "What the mod does, in one or two lines"
+    },
+    "mod_url": {
+      "type": "string",
+      "description": "Where the mod is downloaded from"
+    },
+    "mirrors": {
+      "type": "array",
+      "description": "Extra download links for this VR mod, shown beside the main mod_url. Each one is a label plus a full download link.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What the link is called, e.g. Gofile, Mirror 2. Falls back to the site name."
+          },
+          "url": {
+            "type": "string",
+            "description": "The full download link"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    "mod_type": {
+      "type": "string",
+      "enum": [
+        "UEVR profile",
+        "UUVR",
+        "REFramework",
+        "Luke Ross R.E.A.L.",
+        "Dedicated VR mod",
+        "VorpX",
+        "Depth3D",
+        "Other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "pink",
+        "gray",
+        "green",
+        "yellow",
+        "blue",
+        "gray"
+      ],
+      "default": "Dedicated VR mod",
+      "description": "The kind of VR solution this is"
+    },
+    "quality": {
+      "type": "string",
+      "enum": [
+        "Native-like",
+        "Excellent",
+        "Playable",
+        "Experimental",
+        "Broken"
+      ],
+      "enumColors": [
+        "green",
+        "green",
+        "yellow",
+        "yellow",
+        "red"
+      ],
+      "default": "Playable",
+      "description": "Honest quality label for how it plays"
+    },
+    "motion_controls": {
+      "type": "string",
+      "enum": [
+        "Full motion controls",
+        "Partial motion controls",
+        "Gamepad only",
+        "None"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "yellow",
+        "gray"
+      ],
+      "default": "Gamepad only",
+      "description": "How much of the game the controllers actually drive"
+    },
+    "install": {
+      "type": "string",
+      "enum": [
+        "Easy install",
+        "Moderate install",
+        "Advanced install"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "Moderate install"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Active",
+        "Outdated",
+        "Archived"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "Active",
+      "description": "Whether the mod still works with the current game build"
+    },
+    "players": {
+      "type": "string",
+      "enum": [
+        "Multiplayer",
+        "Single player",
+        "Both"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green"
+      ],
+      "description": "Single player, multiplayer, or both"
+    },
+    "genres": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Where it belongs in the catalog, e.g. First-person, Horror, Open world"
+    },
+    "sixdof": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether head movement is full 6DOF"
+    },
+    "mod_release_date": {
+      "type": "string",
+      "format": "date",
+      "description": "When this VR option shipped (YYYY-MM-DD)"
+    },
+    "submitter_name": {
+      "type": "string",
+      "description": "Member who added this entry"
+    },
+    "approved": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the team has approved this entry for the catalog. A member's submission starts unapproved and waits in Manage."
+    }
+  },
+  "required": [
+    "title",
+    "mod_title"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

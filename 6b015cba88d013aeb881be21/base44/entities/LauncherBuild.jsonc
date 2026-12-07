@@ -1,0 +1,76 @@
+{
+  "name": "LauncherBuild",
+  "type": "object",
+  "properties": {
+    "platform": {
+      "type": "string",
+      "enum": [
+        "Meta Quest",
+        "Windows",
+        "Linux",
+        "macOS"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "gray"
+      ],
+      "description": "Platform this Moon Launcher build installs on"
+    },
+    "version": {
+      "type": "string",
+      "description": "Launcher version, e.g. 1.4.0"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Installer file name"
+    },
+    "size_label": {
+      "type": "string",
+      "description": "Installer size, e.g. 42 MB"
+    },
+    "download_url": {
+      "type": "string",
+      "description": "Installer location"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Short install note shown under the platform"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Available",
+        "Coming soon"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ],
+      "default": "Available",
+      "description": "Whether the installer is downloadable yet"
+    }
+  },
+  "required": [
+    "platform"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

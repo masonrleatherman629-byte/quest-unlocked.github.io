@@ -1,0 +1,44 @@
+{
+  "properties": {
+    "role": {
+      "type": "string",
+      "description": "The role of the user in the app",
+      "enum": [
+        "admin",
+        "user"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "description": "The name this member picked for themselves, shown across the hub"
+    },
+    "avatar_url": {
+      "type": "string",
+      "description": "Profile picture the user picked for themselves"
+    },
+    "discord_username": {
+      "type": "string",
+      "description": "Discord handle linked to this profile"
+    },
+    "discord_name": {
+      "type": "string",
+      "description": "Discord display name shown across the hub"
+    },
+    "discord_avatar_url": {
+      "type": "string",
+      "description": "Discord profile picture linked to this profile"
+    },
+    "play_languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Languages this member plays in, used by the library's language filter"
+    }
+  },
+  "required": [
+    "role"
+  ],
+  "name": "User",
+  "type": "object"
+}

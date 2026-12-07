@@ -1,0 +1,57 @@
+{
+  "name": "Bundle",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Bundle name, e.g. Starter Pack"
+    },
+    "description": {
+      "type": "string",
+      "description": "What the bundle is and who it is for"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Bundle artwork URL"
+    },
+    "screenshots": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Gallery screenshots for the bundle page"
+    },
+    "store_url": {
+      "type": "string",
+      "description": "Meta Quest Store bundle listing, when it has one"
+    },
+    "game_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Games included in this bundle"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

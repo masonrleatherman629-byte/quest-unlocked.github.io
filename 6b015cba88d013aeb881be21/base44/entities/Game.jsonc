@@ -1,0 +1,314 @@
+{
+  "name": "Game",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Game title"
+    },
+    "developer": {
+      "type": "string",
+      "description": "Studio or developer name"
+    },
+    "publisher_id": {
+      "type": "string",
+      "description": "Publisher record this game belongs to"
+    },
+    "version": {
+      "type": "string",
+      "description": "Build version"
+    },
+    "release_date": {
+      "type": "string",
+      "format": "date",
+      "description": "When the game was released (YYYY-MM-DD)"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "Games",
+        "Apps",
+        "Experiences",
+        "Demos"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow"
+      ],
+      "default": "Games"
+    },
+    "genres": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Genre tags such as Sandbox, Simulation, Adventure"
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Languages the game is playable in"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Ready",
+        "Not in library",
+        "Draft",
+        "Archived"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray",
+        "red"
+      ],
+      "default": "Ready",
+      "description": "Ready to download, listed on the store but no build in the library, still a draft, or archived"
+    },
+    "description": {
+      "type": "string",
+      "description": "Long description shown on the game page"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Cover artwork URL, unique per upload and per game"
+    },
+    "screenshots": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Gallery screenshots for the game page"
+    },
+    "video_urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Trailer or gameplay video links"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Downloadable build file name"
+    },
+    "size_label": {
+      "type": "string",
+      "description": "Build size, e.g. 619 MB"
+    },
+    "download_url": {
+      "type": "string",
+      "description": "Build file location"
+    },
+    "mirrors": {
+      "type": "array",
+      "description": "Extra download links hosted elsewhere, such as Gofile, Pixeldrain or a torrent. Each one is shown on the game page next to the main build.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What the link is called, e.g. Gofile, Pixeldrain or Mirror 2. Falls back to the site name."
+          },
+          "url": {
+            "type": "string",
+            "description": "The full download link"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    "obb_url": {
+      "type": "string",
+      "description": "OBB expansion file location, for APK + OBB builds"
+    },
+    "obb_file_name": {
+      "type": "string",
+      "description": "OBB file name, kept as main.<version>.<package>.obb so the headset installer knows its folder"
+    },
+    "upload_status": {
+      "type": "string",
+      "enum": [
+        "None",
+        "Uploading",
+        "Ready",
+        "Failed"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "None",
+      "description": "Dev-facing state of the build upload"
+    },
+    "versions": {
+      "type": "array",
+      "description": "Build history, newest first: every uploaded build plus any version rows added or imported by hand",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version_name": {
+            "type": "string",
+            "description": "Version as the build reports it, e.g. 0.1.3"
+          },
+          "version_code": {
+            "type": "string",
+            "description": "Numeric build number, when the store lists one"
+          },
+          "size_label": {
+            "type": "string",
+            "description": "Size of that build, e.g. 672 MB"
+          },
+          "release_date": {
+            "type": "string",
+            "description": "When that version shipped (YYYY-MM-DD)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Released",
+              "In Archive",
+              "Outdated"
+            ],
+            "enumColors": [
+              "green",
+              "yellow",
+              "gray"
+            ],
+            "default": "Outdated"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "Upload",
+              "Manual",
+              "Store"
+            ],
+            "enumColors": [
+              "blue",
+              "purple",
+              "gray"
+            ],
+            "default": "Manual",
+            "description": "Where the row came from"
+          }
+        },
+        "required": [
+          "version_name"
+        ]
+      }
+    },
+    "price": {
+      "type": "string",
+      "description": "Store price as shown, e.g. $4.99 or Free"
+    },
+    "offline_play": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the build plays without a connection"
+    },
+    "includes_dlc": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the build already includes its downloadable content, shown as a DLC Included tag"
+    },
+    "content_rating": {
+      "type": "string",
+      "description": "Age rating and its reason, e.g. PEGI 18 \u00b7 Extreme Violence"
+    },
+    "headsets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Compatible headsets"
+    },
+    "player_modes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Supported play styles: Seated, Standing, Room scale"
+    },
+    "players": {
+      "type": "string",
+      "enum": [
+        "Single player",
+        "Multiplayer",
+        "Both"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ],
+      "description": "Single player, multiplayer, or both"
+    },
+    "rating": {
+      "type": "number",
+      "description": "Average store rating out of 5"
+    },
+    "rating_count": {
+      "type": "number",
+      "description": "How many ratings the average is based on"
+    },
+    "rating_source": {
+      "type": "string",
+      "description": "Where the rating came from, e.g. Meta Quest Store"
+    },
+    "store_status": {
+      "type": "string",
+      "enum": [
+        "Published",
+        "Coming soon",
+        "Not on store"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "Not on store",
+      "description": "Whether the game is published on the Meta Quest Store yet"
+    },
+    "store_url": {
+      "type": "string",
+      "description": "Meta Quest Store listing URL, when it has one"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Name of the member who uploaded this build"
+    },
+    "author_avatar_url": {
+      "type": "string",
+      "description": "Picture shown next to the uploader's name"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

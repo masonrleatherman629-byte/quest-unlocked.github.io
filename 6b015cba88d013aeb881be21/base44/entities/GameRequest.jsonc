@@ -1,0 +1,112 @@
+{
+  "name": "GameRequest",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "Game",
+        "Suggestion"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "Game",
+      "description": "A game request or a site suggestion"
+    },
+    "title": {
+      "type": "string",
+      "description": "Game name or short summary of the suggestion"
+    },
+    "details": {
+      "type": "string",
+      "description": "Why it should be added, links, notes"
+    },
+    "contact": {
+      "type": "string",
+      "description": "Optional way to reach the requester"
+    },
+    "requester_name": {
+      "type": "string",
+      "description": "Display name of the member who filed this request"
+    },
+    "requester_avatar_url": {
+      "type": "string",
+      "description": "Picture shown next to the requester's name"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "New",
+        "Planned",
+        "Shipped",
+        "Declined"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "green",
+        "red"
+      ],
+      "default": "New"
+    },
+    "messages": {
+      "type": "array",
+      "description": "Back-and-forth between the requester and the team",
+      "items": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "author_name": {
+            "type": "string"
+          },
+          "author_avatar_url": {
+            "type": "string"
+          },
+          "author_role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "user"
+            ]
+          },
+          "sent_at": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "title",
+    "details"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

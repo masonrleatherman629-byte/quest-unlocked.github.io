@@ -1,0 +1,44 @@
+{
+  "name": "GuideSection",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Guide step or chapter heading"
+    },
+    "body": {
+      "type": "string",
+      "description": "The guide text for this step"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Optional picture shown with this step"
+    },
+    "order": {
+      "type": "number",
+      "description": "Position in the guide, lowest first"
+    }
+  },
+  "required": [
+    "title",
+    "body"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

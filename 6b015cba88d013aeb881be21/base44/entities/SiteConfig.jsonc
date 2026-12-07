@@ -1,0 +1,38 @@
+{
+  "name": "SiteConfig",
+  "type": "object",
+  "properties": {
+    "maintenance": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the public site shows the maintenance screen"
+    },
+    "message": {
+      "type": "string",
+      "description": "What visitors are told while the maintenance screen is on"
+    },
+    "discord_url": {
+      "type": "string",
+      "description": "Invite link every Join Discord button points at"
+    }
+  },
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  },
+  "required": []
+}
