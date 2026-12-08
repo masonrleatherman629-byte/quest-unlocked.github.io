@@ -1,4 +1,4 @@
-const configuredApi = import.meta.env.VITE_API_BASE || "";
+const configuredApi = import.meta.env.VITE_API_BASE || "https://quest-unlocked-github-io.masonrleatherman.workers.dev";
 
 export function apiUrl(path) {
   if (!configuredApi) {
