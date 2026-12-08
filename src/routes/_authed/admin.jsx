@@ -15,19 +15,31 @@ import { getSiteConfig } from "@/lib/site-config-fns";
 
 export const Route = createFileRoute("/_authed/admin")({
   loader: async () => {
-    const [games, publishers, config] = await Promise.all([
+    // Keep the admin screen usable when one API collection has a temporary
+    // problem. Previously Promise.all rejected the entire route and hid the
+    // page behind the generic "Something went wrong" boundary.
+    const results = await Promise.allSettled([
       listGames(),
       listPublishers(),
       getSiteConfig(),
     ]);
-    return { games, publishers, config };
+    const [gamesResult, publishersResult, configResult] = results;
+    const errors = results.flatMap((result, index) => result.status === "rejected"
+      ? [{ section: ["Games", "Publishers", "Site settings"][index], message: result.reason?.message || "Request failed." }]
+      : []);
+    return {
+      games: gamesResult.status === "fulfilled" ? gamesResult.value : [],
+      publishers: publishersResult.status === "fulfilled" ? publishersResult.value : [],
+      config: configResult.status === "fulfilled" ? configResult.value : { maintenance: false, message: "", discord_url: "" },
+      loadErrors: errors,
+    };
   },
   head: () => ({ meta: [{ title: "Manage library — Quest Unlocked" }] }),
   component: AdminPage,
 });
 
 function AdminPage() {
-  const { games, publishers, config } = Route.useLoaderData();
+  const { games, publishers, config, loadErrors } = Route.useLoaderData();
   const router = useRouter();
   const create = createGame;
   const update = updateGame;
@@ -92,6 +104,16 @@ function AdminPage() {
             </Button>
           </div>
         </div>
+
+        {loadErrors.length > 0 && (
+          <div role="alert" className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-foreground">
+            <p className="font-semibold">Some admin data could not be loaded.</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {loadErrors.map((item) => <li key={item.section}>{item.section}: {item.message}</li>)}
+            </ul>
+            <p className="mt-2 text-xs text-muted-foreground">Your saved database records have not been changed. Use Try again after the connection is restored.</p>
+          </div>
+        )}
 
         <MaintenanceToggle config={config} />
 
