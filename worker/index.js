@@ -592,6 +592,40 @@ export default {
         } catch (error) { return json({ error: error.message || "That version list could not be read." }, 502, headers); }
       }
 
+      if (url.pathname === "/api/admin/migrate-legacy-data" && request.method === "POST") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const source = "https://raw.githubusercontent.com/masonrleatherman629-byte/quest-unlocked-original-source-files/main/quest-unlocked-database-export.json";
+        const response = await fetch(source, { headers: { "user-agent": "Quest-Unlocked-Migration" }, signal: AbortSignal.timeout(20000) });
+        if (!response.ok) return json({ error: "The legacy database export could not be read." }, 502, headers);
+        const raw = await response.text();
+        if (raw.length > 2000000) return json({ error: "The legacy database export is unexpectedly large." }, 413, headers);
+        let backup;
+        try { backup = JSON.parse(raw); } catch { return json({ error: "The legacy database export is invalid JSON." }, 422, headers); }
+        if (backup.app !== "Quest Unlocked" || !backup.records || Object.keys(backup.records).length !== 17 || Object.keys(backup.errors || {}).length) {
+          return json({ error: "The legacy export failed its integrity checks." }, 422, headers);
+        }
+        const order = ["Publisher","Game","Bundle","Update","GuideSection","LauncherBuild","SiteConfig","TeamMember","StaffMessage","BotConfig","VrMod","Benchmark","Comment","Download","Favorite","GameVote","GameRequest"];
+        const imported = {}, skipped = {};
+        for (const name of order) {
+          const rows = backup.records[name];
+          if (!Array.isArray(rows)) return json({ error: "Missing records for " + name + "." }, 422, headers);
+          imported[name] = 0; skipped[name] = 0;
+          for (const row of rows) {
+            if (!row || typeof row !== "object" || !row.id || !entityRequired(name, row)) {
+              return json({ error: "Invalid " + name + " record in legacy export." }, 422, headers);
+            }
+            const key = entityKey(name, String(row.id));
+            if (await env.SESSIONS.get(key)) { skipped[name]++; continue; }
+            await env.SESSIONS.put(key, JSON.stringify(row));
+            imported[name]++;
+          }
+        }
+        return json({ ok: true, exported_at: backup.exported_at, imported, skipped,
+          total_imported: Object.values(imported).reduce((a,b) => a+b, 0),
+          total_skipped: Object.values(skipped).reduce((a,b) => a+b, 0) }, 200, headers);
+      }
+
       if (url.pathname.startsWith("/api/entities/")) {
         const parts = url.pathname.slice("/api/entities/".length).split("/").map(decodeURIComponent);
         const name = parts[0], id = parts[1] || "";
