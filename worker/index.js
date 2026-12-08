@@ -262,6 +262,88 @@ export default {
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
       }
 
+      if (url.pathname === "/api/discord/config" && request.method === "GET") {
+        return json({ configured: Boolean(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) }, 200, headers);
+      }
+
+      if (url.pathname === "/api/discord/connect" && request.method === "GET") {
+        const auth = await requireUser(request, env);
+        if (auth.error) return auth.error;
+        if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+          return json({ error: "Discord linking is not configured yet. Add DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET to the Worker, then set the callback URL in the Discord Developer Portal." }, 503, headers);
+        }
+        const state = randomId();
+        await env.SESSIONS.put("discord-oauth:" + state, JSON.stringify({ user_id: auth.user.id }), { expirationTtl: 600 });
+        const redirect = new URL("https://discord.com/oauth2/authorize");
+        redirect.searchParams.set("client_id", env.DISCORD_CLIENT_ID);
+        redirect.searchParams.set("redirect_uri", env.DISCORD_CALLBACK_URL || new URL("/api/discord/callback", url.origin).toString());
+        redirect.searchParams.set("response_type", "code");
+        redirect.searchParams.set("scope", "identify");
+        redirect.searchParams.set("state", state);
+        return new Response(null, { status: 302, headers: { location: redirect.toString(), "set-cookie": setCookie("qu_discord_state", state, 600), "cache-control": "no-store" } });
+      }
+
+      if (url.pathname === "/api/discord/callback" && request.method === "GET") {
+        const state = url.searchParams.get("state") || "";
+        const cookieState = cookie(request, "qu_discord_state");
+        const stateRaw = state && state === cookieState ? await env.SESSIONS.get("discord-oauth:" + state) : null;
+        if (!stateRaw) return json({ error: "Invalid or expired Discord linking request." }, 400, headers);
+        await env.SESSIONS.delete("discord-oauth:" + state);
+        const stateData = JSON.parse(stateRaw);
+        const sessionId = cookie(request, "qu_session");
+        const sessionRaw = sessionId ? await env.SESSIONS.get("session:" + sessionId) : null;
+        if (!sessionRaw || JSON.parse(sessionRaw).id !== stateData.user_id) return json({ error: "Your Quest Unlocked session expired. Sign in again." }, 401, headers);
+        const code = url.searchParams.get("code");
+        if (!code) return json({ error: "Discord authorization was not completed." }, 400, headers);
+        const redirectUri = env.DISCORD_CALLBACK_URL || new URL("/api/discord/callback", url.origin).toString();
+        const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, grant_type: "authorization_code", code, redirect_uri: redirectUri }),
+        });
+        const token = await tokenResponse.json();
+        if (!token.access_token) return json({ error: "Discord sign-in could not be completed." }, 401, headers);
+        const discordResponse = await fetch("https://discord.com/api/users/@me", { headers: { authorization: "Bearer " + token.access_token } });
+        if (!discordResponse.ok) return json({ error: "Could not read your Discord profile." }, 502, headers);
+        const discord = await discordResponse.json();
+        const user = await readEntity(env, "User", stateData.user_id);
+        if (!user) return json({ error: "Quest Unlocked account not found." }, 404, headers);
+        const avatar = discord.avatar ? "https://cdn.discordapp.com/avatars/" + discord.id + "/" + discord.avatar + ".png?size=128" : "";
+        user.discord_username = discord.username || "";
+        user.discord_name = discord.global_name || discord.username || "";
+        user.discord_avatar_url = avatar;
+        user.updated_date = new Date().toISOString();
+        await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify(user));
+        const session = JSON.parse(sessionRaw);
+        session.discord_username = user.discord_username;
+        session.discord_name = user.discord_name;
+        session.discord_avatar_url = user.discord_avatar_url;
+        await env.SESSIONS.put("session:" + sessionId, JSON.stringify(session), { expirationTtl: SESSION_TTL });
+        return new Response(null, { status: 302, headers: { location: (env.SITE_URL || url.origin).replace(/\\/$/, "") + "/profile", "set-cookie": clearCookie("qu_discord_state"), "cache-control": "no-store" } });
+      }
+
+      if (url.pathname === "/api/discord/disconnect" && request.method === "POST") {
+        const auth = await requireUser(request, env);
+        if (auth.error) return auth.error;
+        const user = await readEntity(env, "User", auth.user.id);
+        if (user) {
+          user.discord_username = "";
+          user.discord_name = "";
+          user.discord_avatar_url = "";
+          user.updated_date = new Date().toISOString();
+          await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify(user));
+        }
+        const sessionId = cookie(request, "qu_session");
+        const session = sessionId ? JSON.parse((await env.SESSIONS.get("session:" + sessionId)) || "{}") : null;
+        if (session) {
+          session.discord_username = "";
+          session.discord_name = "";
+          session.discord_avatar_url = "";
+          await env.SESSIONS.put("session:" + sessionId, JSON.stringify(session), { expirationTtl: SESSION_TTL });
+        }
+        return json({ ok: true }, 200, headers);
+      }
+
       if (url.pathname === "/api/auth/me" && request.method === "GET") {
         return json({ user: await currentUser(request, env) }, 200, headers);
       }
