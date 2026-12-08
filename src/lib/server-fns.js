@@ -123,8 +123,8 @@ export async function toggleFavorite(arg) {
   const row = await create("Favorite", { game_id: fields.game_id, game_title: fields.game_title || "" });
   return { favorited: true, id: row.id };
 }
-export async function lookupQuestStore() { await requireAdmin(); return { found: false, message: "Automatic store lookup is not connected in the static deployment. Enter store details manually." }; }
-export async function lookupStoreLink() { await requireAdmin(); return { found: false, message: "Automatic store lookup is not connected in the static deployment. Enter store details manually." }; }
+export async function lookupQuestStore(arg) { await requireAdmin(); return apiFetch("/api/admin/quest-store/lookup", { method: "POST", body: JSON.stringify(dataOf(arg)) }); }
+export async function lookupStoreLink(arg) { await requireAdmin(); return apiFetch("/api/admin/quest-store/import-link", { method: "POST", body: JSON.stringify(dataOf(arg)) }); } }
 
 export async function createGameRequest(arg) {
   const fields = dataOf(arg);
@@ -269,9 +269,9 @@ export async function renameGameLanguage(arg) {
   await Promise.all(changes.map((game) => update("Game", game.id, { languages: [...new Set((game.languages || []).map((value) => value.trim().toLowerCase() === key ? to.trim() : value))] })));
   return { updated: changes.length };
 }
-export async function fetchGameVersions() {
+export async function fetchGameVersions(arg) {
   await requireAdmin();
-  throw new Error("Automatic version-page import is not available in the static deployment. Add version rows manually for now.");
+  return apiFetch("/api/admin/game-versions/import", { method: "POST", body: JSON.stringify(dataOf(arg)) });
 }
 export async function bulkUpdateGames(arg) {
   await requireAdmin();
