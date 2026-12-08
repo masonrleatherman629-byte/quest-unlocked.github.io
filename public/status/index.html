@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><title>Quest Unlocked Status</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111827;--line:#253047;--muted:#9aa8c0;--text:#edf3ff;--blue:#6c8cff;--green:#37d69a;--red:#ff647c;--yellow:#f4c56a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#23356a 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif;min-height:100vh}.wrap{max-width:900px;margin:auto;padding:54px 22px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#9db2ff}.pill{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:var(--muted);font-size:12px}.hero{margin:56px 0 28px}.hero h1{font-size:clamp(34px,7vw,56px);line-height:1.05;margin:10px 0}.hero p{color:var(--muted);max-width:560px}.overall{display:flex;align-items:center;gap:13px;padding:18px 20px;border:1px solid var(--line);border-radius:18px;background:#111a2a;margin-bottom:18px}.dot{width:11px;height:11px;border-radius:50%;background:var(--yellow);box-shadow:0 0 18px currentColor}.overall strong{font-size:17px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.service{background:linear-gradient(145deg,#141e31,#101725);border:1px solid var(--line);border-radius:16px;padding:18px}.service h2{font-size:15px;margin:0 0 7px}.state{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.state .dot{width:8px;height:8px}.ok{background:var(--green);color:var(--green)}.bad{background:var(--red);color:var(--red)}.unknown{background:var(--yellow);color:var(--yellow)}.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:28px}a{color:#a9bbff;text-decoration:none}a:hover{text-decoration:underline}button{background:#1d2b49;border:1px solid #34476f;color:var(--text);border-radius:10px;padding:9px 13px;cursor:pointer}
+</style></head>
+<body><main class="wrap">
+<div class="top"><div class="brand">QUEST UNLOCKED / SYSTEM STATUS</div><a class="pill" href="/">Back to website ↗</a></div>
+<section class="hero"><div class="brand">LIVE SERVICE MONITOR</div><h1>Everything running<br>as it should?</h1><p>Live checks for the Quest Unlocked website and the services that power your library.</p></section>
+<div class="overall"><span class="dot unknown" id="overall-dot"></span><div><strong id="overall-title">Checking services…</strong><div id="overall-detail" style="color:var(--muted);font-size:13px">Connecting to Quest Unlocked services</div></div></div>
+<section class="grid">
+<article class="service"><h2>Website</h2><div class="state"><span class="dot unknown" id="site-dot"></span><span id="site-state">Checking</span></div></article>
+<article class="service"><h2>API</h2><div class="state"><span class="dot unknown" id="api-dot"></span><span id="api-state">Checking</span></div></article>
+<article class="service"><h2>Database / Cloudflare KV</h2><div class="state"><span class="dot unknown" id="db-dot"></span><span id="db-state">Checking</span></div></article>
+<article class="service"><h2>Game catalogue</h2><div class="state"><span class="dot unknown" id="games-dot"></span><span id="games-state">Checking</span></div></article>
+<article class="service"><h2>Downloads</h2><div class="state"><span class="dot unknown" id="downloads-dot"></span><span id="downloads-state">Not yet independently monitored</span></div></article>
+<article class="service"><h2>Launcher update service</h2><div class="state"><span class="dot unknown" id="launcher-dot"></span><span id="launcher-state">Not yet available</span></div></article>
+</section>
+<div class="foot"><span>Last checked: <span id="checked">—</span></span><button id="refresh">Refresh checks</button></div>
+</main>
+<script>
+const API="https://quest-unlocked-github-io.questunlocked-login.workers.dev";
+function set(id,state,label){document.getElementById(id+"-dot").className="dot "+state;document.getElementById(id+"-state").textContent=label}
+async function check(){for(const id of ["site","api","db","games"])set(id,"unknown","Checking…");document.getElementById("overall-dot").className="dot unknown";document.getElementById("overall-title").textContent="Checking services…";
+let api=false,db=false,games=false;
+set("site","ok","Online — status page loaded");
+try{const r=await fetch(API+"/api/health",{cache:"no-store"});if(!r.ok)throw Error();const h=await r.json();api=!!h.ok;db=!!h.database;set("api",api?"ok":"bad",api?"Operational":"Health check failed");set("db",db?"ok":"bad",db?"Connected":"Database check failed")}
+catch{set("api","bad","Unavailable");set("db","bad","Could not verify")}
+try{const r=await fetch(API+"/api/entities/Game?limit=1",{cache:"no-store"});if(!r.ok)throw Error();const data=await r.json();games=Array.isArray(data.items);set("games",games?"ok":"bad",games?"Catalogue API responding":"Catalogue unavailable")}
+catch{set("games","bad","Unavailable")}
+const healthy=api&&db&&games;document.getElementById("overall-dot").className="dot "+(healthy?"ok":"bad");document.getElementById("overall-title").textContent=healthy?"All monitored systems operational":"Service issue detected";document.getElementById("overall-detail").textContent=healthy?"Website, API, database and catalogue checks passed.":"At least one live check failed. Some services are not independently monitored yet.";document.getElementById("checked").textContent=new Date().toLocaleString()}
+document.getElementById("refresh").addEventListener("click",check);check();setInterval(check,60000);
+</script></body></html>
