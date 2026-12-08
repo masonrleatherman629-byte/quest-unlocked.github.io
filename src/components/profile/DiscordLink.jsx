@@ -2,7 +2,6 @@ const db = globalThis.__B44_DB__ || { auth:{ isAuthenticated: async()=>false, me
 
 
 import { useCallback, useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
@@ -13,7 +12,7 @@ import { getMyDiscord } from "@/lib/server-fns";
 const CONNECTOR_ID = "6b01925a0f42c3fb0f09d759";
 
 export default function DiscordLink() {
-  const fetchDiscord = useServerFn(getMyDiscord);
+  const fetchDiscord = getMyDiscord;
   const { refresh } = useAuth();
   const [loading, setLoading] = useState(true);
   const [connected, setConnected] = useState(false);
