@@ -118,14 +118,67 @@ async function qsdbDetails(slug, origin) {
 function safeImportUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("Enter a valid webpage link."); }
-  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Only secure HTTPS links can be imported.");
-  const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-      /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === "169.254.169.254") {
+  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) {
+    throw new Error("Only secure HTTPS links on the standard web port can be imported.");
+  }
+  const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+  const blockedName = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+    host.endsWith(".internal") || host.endsWith(".test") || host === "metadata.google.internal" ||
+    host === "metadata" || host === "instance-data";
+  const ipv4 = host.match(/^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$/);
+  const privateIp = ipv4 && (() => {
+    const [a,b,c,d] = ipv4.slice(1).map(Number);
+    if ([a,b,c,d].some((n) => n > 255)) return true;
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && (b === 0 || b === 168)) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a === 255 && b === 255 && c === 255 && d === 255);
+  })();
+  if (blockedName || privateIp || host.startsWith("[") || !host.includes(".")) {
     throw new Error("That webpage address is not allowed.");
   }
   return url;
+}
+async function fetchImportHtml(initialUrl) {
+  let target = safeImportUrl(initialUrl);
+  for (let redirects = 0; redirects <= 5; redirects++) {
+    const response = await fetch(target.toString(), {
+      headers: { "user-agent": IMPORT_UA, accept: "text/html,application/xhtml+xml" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(12000),
+    });
+    if ([301,302,303,307,308].includes(response.status)) {
+      const location = response.headers.get("location");
+      if (!location || redirects === 5) throw new Error("The webpage redirected too many times.");
+      target = safeImportUrl(new URL(location, target).toString());
+      continue;
+    }
+    if (!response.ok) throw new Error("That page could not be read. Check the link and try again.");
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (type && !type.includes("text/html") && !type.includes("application/xhtml+xml")) {
+      throw new Error("That link did not return a webpage.");
+    }
+    const length = Number(response.headers.get("content-length") || 0);
+    if (length > 2000000) throw new Error("That webpage is too large to import.");
+    if (!response.body) return "";
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let html = "", total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 2000000) {
+        await reader.cancel();
+        throw new Error("That webpage is too large to import.");
+      }
+      html += decoder.decode(value, { stream: true });
+    }
+    return html + decoder.decode();
+  }
+  throw new Error("The webpage could not be reached safely.");
 }
 function parseVersionTable(html) {
   const strip = (value) => value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
@@ -511,9 +564,7 @@ export default {
             const details = match ? await qsdbDetails(match, url.origin) : null;
             if (details) return json(details, 200, headers);
           }
-          const response = await fetch(target.toString(), { headers: { "user-agent": IMPORT_UA, accept: "text/html" }, redirect: "follow" });
-          if (!response.ok) return json({ error: "That page could not be read. Check the link and try again." }, 400, headers);
-          const html = (await response.text()).slice(0, 2000000);
+          const html = await fetchImportHtml(target.toString());
           const raw = html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
           let listing = {};
           if (raw) { try { const parsed = JSON.parse(raw); listing = parsed["@graph"]?.[0] || parsed; } catch {} }
@@ -534,9 +585,8 @@ export default {
         let target;
         try { target = safeImportUrl(String(body.url || "")); } catch (error) { return json({ error: error.message }, 400, headers); }
         try {
-          const response = await fetch(target.toString(), { headers: { "user-agent": IMPORT_UA, accept: "text/html" }, redirect: "follow" });
-          if (!response.ok) return json({ error: "That page could not be read. Check the link and try again." }, 400, headers);
-          const rows = parseVersionTable((await response.text()).slice(0,2000000));
+          const html = await fetchImportHtml(target.toString());
+          const rows = parseVersionTable(html);
           if (!rows.length) return json({ error: "No version table was found on that page." }, 400, headers);
           return json({ rows }, 200, headers);
         } catch (error) { return json({ error: error.message || "That version list could not be read." }, 502, headers); }
