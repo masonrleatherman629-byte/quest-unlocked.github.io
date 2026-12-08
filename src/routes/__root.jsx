@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
@@ -38,15 +37,6 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-  useEffect(() => {
-    // GitHub Pages remains a public entry point, but the app itself lives on
-    // the Worker origin so authentication cookies are first-party.
-    if (window.location.hostname === "quest-unlocked.github.io") {
-      const workerOrigin = "https://quest-unlocked-github-io.questunlocked-login.workers.dev";
-      window.location.replace(workerOrigin + window.location.pathname + window.location.search + window.location.hash);
-    }
-  }, []);
-
   return (
     <AuthProvider>
       <ThemeApplier />
