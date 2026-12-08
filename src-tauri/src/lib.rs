@@ -39,7 +39,7 @@ fn list_local_games(app: AppHandle) -> Result<Vec<LocalGame>, String> { read_lib
 #[tauri::command]
 fn add_local_game(app: AppHandle, title: String, path: String) -> Result<Vec<LocalGame>, String> {
     let selected = PathBuf::from(&path);
-    if !selected.is_file() { return Err("Choose an existing game executable or launch script.".into()); }
+    if !selected.is_file() && !(cfg!(target_os = "macos") && path.ends_with(".app") && selected.is_dir()) { return Err("Choose an existing game executable or a macOS .app bundle.".into()); }
     let mut games = read_library(&app)?;
     if games.iter().any(|g| g.path == path) { return Ok(games); }
     let id = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis().to_string();
@@ -62,7 +62,7 @@ fn launch_local_game(app: AppHandle, id: String) -> Result<(), String> {
     let game = games.iter().find(|g| g.id == id).ok_or("Game not found in your library.")?;
     let executable = PathBuf::from(&game.path);
     if !executable.is_file() { return Err("The game file no longer exists. Remove it and add it again.".into()); }
-    Command::new(executable).spawn().map(|_| ()).map_err(|e| format!("Could not launch game: {e}"))
+    if cfg!(target_os = "macos") && game.path.ends_with(".app") { Command::new("open").arg(executable).spawn() } else { Command::new(executable).spawn() }.map(|_| ()).map_err(|e| format!("Could not launch game: {e}"))
 }
 
 #[derive(Serialize)]
