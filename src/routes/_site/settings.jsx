@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import ThemeOption from "@/components/settings/ThemeOption";
 import MyLanguagesSection from "@/components/settings/MyLanguagesSection";
 import LibraryLanguagesSection from "@/components/settings/LibraryLanguagesSection";
+import VrSrcConnectionSection from "@/components/settings/VrSrcConnectionSection";
 import { SITE_LANGUAGES } from "@/lib/site-language";
 import useSiteLanguage from "@/hooks/use-site-language";
 import { cn } from "@/lib/utils";
@@ -103,6 +104,7 @@ function SettingsPage() {
 
         <MyLanguagesSection languages={languageNames} />
         <LibraryLanguagesSection languages={languages} />
+        <VrSrcConnectionSection />
       </div>
 
       <div className="mt-8 space-y-8">
