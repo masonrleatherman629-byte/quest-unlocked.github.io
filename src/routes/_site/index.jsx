@@ -9,17 +9,12 @@ import GameGrid from "@/components/games/GameGrid";
 import InstallProgressCard from "@/components/quest/InstallProgressCard";
 import InviteBanner from "@/components/InviteBanner";
 import { sortGames } from "@/lib/sort-games";
-import { listBundles, listDownloadCounts, listGames } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_site/")({
-  loader: async () => {
-    const [games, bundles, downloads] = await Promise.all([
-      listGames(),
-      listBundles(),
-      listDownloadCounts(),
-    ]);
-    return { games, bundles, downloads };
-  },
+  // GitHub Pages is a static host: TanStack server functions are not
+  // available here. Keep the original library UI mounted while the catalogue
+  // API is migrated to the Cloudflare Worker.
+  loader: async () => ({ games: [], bundles: [], downloads: {} }),
   head: () => ({
     meta: [
       { title: "Quest Unlocked — VR build library" },
