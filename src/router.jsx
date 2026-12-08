@@ -9,7 +9,7 @@ export function getRouter() {
   return createRouter({
     routeTree,
     context: { queryClient },
-    basepath: "/quest-unlocked.github.io",
+    basepath: "/",
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: DefaultCatchBoundary,
