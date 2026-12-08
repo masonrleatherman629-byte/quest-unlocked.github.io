@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import AdminOnly from "@/components/admin/AdminOnly";
@@ -20,7 +19,7 @@ function AdminUsersPage() {
   const users = Route.useLoaderData();
   const router = useRouter();
   const { user: me } = useAuth();
-  const changeRole = useServerFn(setUserRole);
+  const changeRole = setUserRole;
 
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState(null);
