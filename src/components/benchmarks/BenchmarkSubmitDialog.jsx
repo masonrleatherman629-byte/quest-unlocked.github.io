@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,7 @@ const EMPTY = { game_id: "", headset: "", fps_avg: "", fps_low: "", preset: "Hig
 
 export default function BenchmarkSubmitDialog({ open, onOpenChange, games, headset }) {
   const router = useRouter();
-  const submit = useServerFn(createBenchmark);
+  const submit = createBenchmark;
   const [form, setForm] = useState({ ...EMPTY, headset });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
