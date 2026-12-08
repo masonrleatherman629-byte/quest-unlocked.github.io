@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +14,7 @@ import { PLAYER_MODES, PLAYERS, STORE_STATUSES } from "@/lib/game-options";
 import { lookupQuestStore } from "@/lib/server-fns";
 
 export default function StoreLookupFields({ form, setForm }) {
-  const lookup = useServerFn(lookupQuestStore);
+  const lookup = lookupQuestStore;
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
