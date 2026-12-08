@@ -124,7 +124,7 @@ export async function toggleFavorite(arg) {
   return { favorited: true, id: row.id };
 }
 export async function lookupQuestStore(arg) { await requireAdmin(); return apiFetch("/api/admin/quest-store/lookup", { method: "POST", body: JSON.stringify(dataOf(arg)) }); }
-export async function lookupStoreLink(arg) { await requireAdmin(); return apiFetch("/api/admin/quest-store/import-link", { method: "POST", body: JSON.stringify(dataOf(arg)) }); } }
+export async function lookupStoreLink(arg) { await requireAdmin(); return apiFetch("/api/admin/quest-store/import-link", { method: "POST", body: JSON.stringify(dataOf(arg)) }); }
 
 export async function createGameRequest(arg) {
   const fields = dataOf(arg);
