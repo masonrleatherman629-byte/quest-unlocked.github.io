@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import QuestGameCard from "@/components/launcher/QuestGameCard";
+import VrSrcLibrarySection from "@/components/launcher/VrSrcLibrarySection";
 import { useQuestLibrary } from "@/hooks/use-quest-library";
 import { listGames } from "@/lib/server-fns";
 
@@ -40,6 +41,7 @@ function QuestBrowsePage() {
           No builds in the library yet.
         </p>
       )}
+      <VrSrcLibrarySection />
     </div>
   );
 }
