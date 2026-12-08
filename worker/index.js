@@ -140,8 +140,9 @@ function entityCanRead(name, row, user) {
 function entityCanCreate(name, user) {
   if (name === "Download" || name === "GameRequest") return true;
   if (!user) return false;
+  if (name === "User") return false; // User records are created only by the OAuth callback.
   if (ADMIN_WRITE.has(name)) return Boolean(user.admin);
-  if (USER_WRITE.has(name) || name === "User") return true;
+  if (USER_WRITE.has(name)) return true;
   return false;
 }
 function entityCanChange(name, row, user) {
@@ -323,6 +324,14 @@ export default {
             if (patch.role !== undefined && !["admin", "user"].includes(patch.role)) {
               return json({ error: "Invalid user role." }, 400, headers);
             }
+          } else if (name === "GameRequest" && !user.admin) {
+            // Requesters may only add conversation messages to their own request.
+            const messages = patch.messages;
+            for (const key of Object.keys(patch)) if (key !== "messages") delete patch[key];
+            if (!Array.isArray(messages) || messages.length < (existing.messages || []).length) {
+              return json({ error: "Invalid request message update." }, 400, headers);
+            }
+            patch.messages = messages;
           } else {
             delete patch.role;
           }
