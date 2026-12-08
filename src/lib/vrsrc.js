@@ -79,3 +79,85 @@ export async function downloadVrSrcRelease(game, onProgress = () => {}) {
   }
   return new Blob(chunks, { type: "application/octet-stream" });
 }
+
+export async function syncVrSrcCatalog(onProgress = () => {}) {
+  const connection = getVrSrcConnection();
+  if (!connection) throw new Error("Connect a vrSrc server in Settings first.");
+  const response = await fetch(vrSrcFileUrl(connection, "meta.7z"));
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || "Could not download vrSrc metadata.");
+  }
+  const archiveBlob = await response.blob();
+  onProgress({ stage: "extracting", percent: null });
+  const { Archive } = await import("https://cdn.jsdelivr.net/npm/libarchive.js@2.0.2/dist/libarchive.js");
+  Archive.init({ workerUrl: "/api/vrsrc/archive-worker" });
+  const archive = await Archive.open(new File([archiveBlob], "meta.7z"));
+  if (await archive.hasEncryptedData()) archive.usePassword(connection.password);
+  const entries = await archive.extractFiles();
+  const files = new Map();
+  for (const entry of entries) {
+    const file = entry.file;
+    if (!file) continue;
+    const pathname = [entry.path || "", file.name || ""].join("/").replace(/\\/g, "/").replace(/^\\/+/, "");
+    files.set(pathname.toLowerCase(), file);
+  }
+  const listEntry = [...files.entries()].find(([path]) => /amelist\\.txt$/i.test(path));
+  if (!listEntry) throw new Error("The vrSrc archive did not contain a game list.");
+  const rows = (await listEntry[1].text()).split(/\\r?\\n/).filter(Boolean);
+  if (rows.length < 2) throw new Error("The vrSrc game list was empty.");
+  const columns = rows[0].split(";").map((v) => v.trim().toLowerCase());
+  const index = (name) => columns.indexOf(name.toLowerCase());
+  const games = rows.slice(1).map((line) => {
+    const cells = line.split(";");
+    const value = (name) => cells[index(name)]?.trim() || "";
+    const name = value("Game Name");
+    const packageName = value("Package Name");
+    const releaseName = value("Release Name");
+    if (!name || !packageName || !releaseName) return null;
+    const thumb = files.get((".meta/thumbnails/" + packageName + ".jpg").toLowerCase());
+    const note = files.get((".meta/notes/" + releaseName + ".txt").toLowerCase());
+    return {
+      id: "vrsrc:" + releaseName,
+      source: "vrSrc",
+      name,
+      packageName,
+      releaseName,
+      sizeMb: value("Size (MB)"),
+      updated: value("Last Updated"),
+      versionCode: value("Version Code"),
+      thumbnailUrl: thumb ? URL.createObjectURL(thumb) : "",
+      notes: note ? "" : "",
+      noteFile: note || null,
+    };
+  }).filter(Boolean);
+  for (const game of games) {
+    if (game.noteFile) game.notes = await game.noteFile.text();
+    delete game.noteFile;
+  }
+  onProgress({ stage: "complete", percent: 100, count: games.length });
+  return games;
+}
+
+export async function downloadVrSrcReleaseFile(game, onProgress = () => {}) {
+  const connection = getVrSrcConnection();
+  if (!connection) throw new Error("Connect a vrSrc server in Settings first.");
+  const response = await fetch(vrSrcFileUrl(connection, vrSrcReleaseId(game.releaseName)));
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || "vrSrc download failed.");
+  }
+  const total = Number(response.headers.get("content-length") || 0);
+  if (!response.body) return response.blob();
+  const reader = response.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress({ loaded, total, percent: total ? Math.min(100, Math.round(loaded / total * 100)) : null });
+  }
+  return new Blob(chunks, { type: "application/octet-stream" });
+}
