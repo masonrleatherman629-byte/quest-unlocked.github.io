@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { castGameVote, listGameVotes, listMyVotes } from "@/lib/server-fns";
@@ -14,9 +13,9 @@ const ANSWERS = ["Working", "Not Working"];
 
 export default function GameStatusVotes({ game }) {
   const { isAuthenticated, navigateToLogin } = useAuth();
-  const loadCounts = useServerFn(listGameVotes);
-  const loadMine = useServerFn(listMyVotes);
-  const vote = useServerFn(castGameVote);
+  const loadCounts = listGameVotes;
+  const loadMine = listMyVotes;
+  const vote = castGameVote;
   const [counts, setCounts] = useState({});
   const [mine, setMine] = useState({});
   const [busy, setBusy] = useState(false);
