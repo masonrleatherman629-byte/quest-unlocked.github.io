@@ -281,3 +281,5 @@ export async function bulkUpdateGames(arg) {
   await Promise.all(ids.map((id) => update("Game", id, Object.fromEntries(changes))));
   return { updated: ids.length };
 }
+
+export async function migrateLegacyDatabase() { await requireAdmin(); return apiFetch("/api/admin/migrate-legacy-data", { method: "POST", body: "{}" }); }
