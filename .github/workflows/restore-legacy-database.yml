@@ -1,0 +1,100 @@
+name: Restore legacy Quest Unlocked database
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/restore-legacy-database.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quest-unlocked-legacy-database-restore
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore exported records into the live Worker KV database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: "46d2dec5217b437fb88d014961b571e1"
+        run: |
+          node --input-type=module <<'NODE'
+          const fail = (message) => { console.error(message); process.exit(1); };
+          if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) {
+            fail("Cloudflare deployment credentials are unavailable.");
+          }
+          const source = "https://raw.githubusercontent.com/masonrleatherman629-byte/quest-unlocked-original-source-files/main/quest-unlocked-database-export.json";
+          const response = await fetch(source, { signal: AbortSignal.timeout(20000) });
+          if (!response.ok) fail("Could not download the original database export.");
+          const backup = await response.json();
+          if (backup.app !== "Quest Unlocked" || !backup.records || Object.keys(backup.records).length !== 17 || Object.keys(backup.errors || {}).length) {
+            fail("The original export failed integrity checks.");
+          }
+          const required = {
+            Game:["title"], Bundle:["title"], Publisher:["name"], Update:["title","body"],
+            Favorite:["game_id"], Comment:["game_id","body"], Download:["game_id"],
+            GameRequest:["title","details"], GameVote:["game_id","kind","status"],
+            TeamMember:["name"], GuideSection:["title","body"], LauncherBuild:["platform"],
+            VrMod:["title","mod_title"], Benchmark:["game_id","headset","fps_avg"], StaffMessage:["body"]
+          };
+          const order = ["Publisher","Game","Bundle","Update","GuideSection","LauncherBuild","SiteConfig","TeamMember","StaffMessage","BotConfig","VrMod","Benchmark","Comment","Download","Favorite","GameVote","GameRequest"];
+          const expectedCounts = { Benchmark:1, BotConfig:1, Bundle:0, Comment:4, Download:13, Favorite:2, Game:32, GameRequest:0, GameVote:3, GuideSection:3, LauncherBuild:1, Publisher:40, SiteConfig:1, StaffMessage:4, TeamMember:4, Update:56, VrMod:1 };
+          const records = [];
+          for (const name of order) {
+            const rows = backup.records[name];
+            if (!Array.isArray(rows) || rows.length !== expectedCounts[name]) fail("Unexpected record count for " + name);
+            for (const row of rows) {
+              if (!row || typeof row !== "object" || !row.id || (required[name] || []).some(k => row[k] === undefined || row[k] === null || row[k] === "")) {
+                fail("Invalid " + name + " record in export.");
+              }
+              records.push({ key: "entity:" + name + ":" + String(row.id), value: JSON.stringify(row) });
+            }
+          }
+          if (records.length !== 166) fail("Expected 166 records; found " + records.length);
+          const base = "https://api.cloudflare.com/client/v4/accounts/" + process.env.CLOUDFLARE_ACCOUNT_ID + "/storage/kv/namespaces/" + process.env.KV_NAMESPACE_ID;
+          const headers = { authorization: "Bearer " + process.env.CLOUDFLARE_API_TOKEN };
+          const existing = new Set();
+          let cursor;
+          do {
+            const u = new URL(base + "/keys");
+            u.searchParams.set("limit", "1000");
+            u.searchParams.set("prefix", "entity:");
+            if (cursor) u.searchParams.set("cursor", cursor);
+            const r = await fetch(u, { headers });
+            const data = await r.json();
+            if (!r.ok || !data.success) fail("Could not inspect existing KV records: " + JSON.stringify(data.errors || data));
+            for (const item of data.result || []) existing.add(item.name);
+            cursor = data.result_info?.cursor || undefined;
+          } while (cursor);
+          const fresh = records.filter(r => !existing.has(r.key));
+          let imported = 0;
+          for (let i = 0; i < fresh.length; i += 100) {
+            const batch = fresh.slice(i, i + 100);
+            const r = await fetch(base + "/bulk", {
+              method: "PUT",
+              headers: { ...headers, "content-type": "application/json" },
+              body: JSON.stringify(batch)
+            });
+            const data = await r.json();
+            if (!r.ok || !data.success) fail("KV import batch failed: " + JSON.stringify(data.errors || data));
+            imported += batch.length;
+          }
+          console.log(JSON.stringify({
+            ok: true,
+            exported_at: backup.exported_at,
+            total_records_in_export: records.length,
+            imported,
+            preserved_existing: records.length - imported,
+            counts: expectedCounts
+          }, null, 2));
+          NODE
