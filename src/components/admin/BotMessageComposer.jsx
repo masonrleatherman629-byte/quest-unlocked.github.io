@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Send, Sparkles, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,9 +16,9 @@ import { autoPostBotMessage, sendBotMessage, testBotWebhook } from "@/lib/bot-co
 
 // A message written by hand: goes out the moment it is sent, picture included.
 export default function BotMessageComposer() {
-  const send = useServerFn(sendBotMessage);
-  const autoPost = useServerFn(autoPostBotMessage);
-  const testWebhook = useServerFn(testBotWebhook);
+  const send = sendBotMessage;
+  const autoPost = autoPostBotMessage;
+  const testWebhook = testBotWebhook;
   const [testing, setTesting] = useState(false);
 
   // Posts a one-line test and reports exactly what Discord said.
