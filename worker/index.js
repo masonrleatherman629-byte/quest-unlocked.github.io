@@ -379,6 +379,23 @@ export default {
         return json({ error: "Method not allowed." }, 405, headers);
       }
 
+      if (url.pathname === "/api/store-image" && request.method === "GET") {
+        const target = url.searchParams.get("url") || "";
+        let parsed;
+        try { parsed = new URL(target); } catch { return new Response("Bad url", { status: 400, headers }); }
+        const allowedHosts = [/(^|\\.)queststoredb\\.com$/, /(^|\\.)fbcdn\\.net$/, /(^|\\.)oculuscdn\\.com$/, /(^|\\.)meta\\.com$/];
+        if (parsed.protocol !== "https:" || !allowedHosts.some((rule) => rule.test(parsed.hostname))) {
+          return new Response("Not allowed", { status: 400, headers });
+        }
+        const upstream = await fetch(parsed.toString(), {
+          headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", accept: "image/*" },
+        });
+        if (!upstream.ok) return new Response("Upstream error", { status: 502, headers });
+        const type = upstream.headers.get("content-type") || "";
+        if (!type.startsWith("image/")) return new Response("Not an image", { status: 400, headers });
+        return new Response(upstream.body, { headers: { ...headers, "content-type": type, "cache-control": "public, max-age=86400, s-maxage=604800" } });
+      }
+
       if (url.pathname === "/api/uploads" && request.method === "POST") {
         const form = await request.formData();
         const file = form.get("file");
