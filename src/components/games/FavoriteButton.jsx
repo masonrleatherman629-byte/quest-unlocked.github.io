@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Heart, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
@@ -8,8 +7,8 @@ import { cn } from "@/lib/utils";
 
 export default function FavoriteButton({ game }) {
   const { isAuthenticated, navigateToLogin } = useAuth();
-  const check = useServerFn(checkFavorite);
-  const toggle = useServerFn(toggleFavorite);
+  const check = checkFavorite;
+  const toggle = toggleFavorite;
   const [favoriteId, setFavoriteId] = useState(null);
   const [busy, setBusy] = useState(false);
 
