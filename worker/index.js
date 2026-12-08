@@ -71,11 +71,11 @@ async function qsdbPage(slug) {
     return listing?.name ? { listing, html } : null;
   } catch { return null; }
 }
-function qsdbImage(url) {
+function qsdbImage(url, origin) {
   if (!url || !/^https:\/\//i.test(url)) return "";
-  return "/api/store-image?url=" + encodeURIComponent(url);
+  return (origin || "") + "/api/store-image?url=" + encodeURIComponent(url);
 }
-async function qsdbDetails(slug) {
+async function qsdbDetails(slug, origin) {
   const page = await qsdbPage(slug);
   if (!page) return null;
   const { listing, html } = page;
@@ -108,10 +108,10 @@ async function qsdbDetails(slug) {
     store_url: offers[0]?.url || "", rating: typeof listing.aggregateRating?.ratingValue === "number" ? listing.aggregateRating.ratingValue : null,
     rating_count: typeof listing.aggregateRating?.ratingCount === "number" ? listing.aggregateRating.ratingCount : null,
     players: single && multi ? "Both" : multi ? "Multiplayer" : single ? "Single player" : "",
-    image_url: qsdbImage(images[0] || ""),
-    screenshots: [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url)).slice(0, 8).length
+    image_url: qsdbImage(images[0] || "", origin),
+    screenshots: [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url, origin)).slice(0, 8).length
       ? [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url)).slice(0, 8)
-      : images.slice(1, 7).map(qsdbImage),
+      : images.slice(1, 7).map((image) => qsdbImage(image, origin)),
     video_urls: trailer ? [trailer] : []
   };
 }
@@ -508,7 +508,7 @@ export default {
           if (slug.length >= 3) {
             const slugs = await qsdbSlugs();
             const match = findQsdbSlug(slugs, slug) || [...slugs.values()].find((v) => v.endsWith("-" + slug)) || null;
-            const details = match ? await qsdbDetails(match) : null;
+            const details = match ? await qsdbDetails(match, url.origin) : null;
             if (details) return json(details, 200, headers);
           }
           const response = await fetch(target.toString(), { headers: { "user-agent": IMPORT_UA, accept: "text/html" }, redirect: "follow" });
@@ -522,7 +522,7 @@ export default {
           const images = (Array.isArray(listing.image) ? listing.image : [listing.image]).filter((v) => typeof v === "string" && v);
           const trailer = html.match(/<video(?![^>]*\bautoplay\b)[^>]*\ssrc=["']([^"']+\.mp4[^"']*)/i)?.[1] || "";
           const genres = (Array.isArray(listing.genre) ? listing.genre : [listing.genre]).filter((v) => typeof v === "string" && v);
-          const result = { title: listing.name || "", developer: listing.creator?.name || listing.author?.name || "", description: typeof listing.description === "string" ? listing.description.trim() : "", release_date: typeof listing.datePublished === "string" ? listing.datePublished.slice(0,10) : "", genres, players: modes.some((v) => /SinglePlayer/i.test(v)) && modes.some((v) => /MultiPlayer/i.test(v)) ? "Both" : modes.some((v) => /MultiPlayer/i.test(v)) ? "Multiplayer" : modes.some((v) => /SinglePlayer/i.test(v)) ? "Single player" : "", rating: typeof listing.aggregateRating?.ratingValue === "number" ? listing.aggregateRating.ratingValue : null, rating_count: typeof listing.aggregateRating?.ratingCount === "number" ? listing.aggregateRating.ratingCount : null, store_status: offers.some((v) => String(v.availability || "").endsWith("InStock")) ? "Published" : offers.length ? "Coming soon" : "Not on store", store_url: offers[0]?.url || target.toString(), image_url: qsdbImage(images[0] || ""), screenshots: images.slice(1,7).map(qsdbImage), video_urls: trailer ? [new URL(trailer, target).toString()] : [] };
+          const result = { title: listing.name || "", developer: listing.creator?.name || listing.author?.name || "", description: typeof listing.description === "string" ? listing.description.trim() : "", release_date: typeof listing.datePublished === "string" ? listing.datePublished.slice(0,10) : "", genres, players: modes.some((v) => /SinglePlayer/i.test(v)) && modes.some((v) => /MultiPlayer/i.test(v)) ? "Both" : modes.some((v) => /MultiPlayer/i.test(v)) ? "Multiplayer" : modes.some((v) => /SinglePlayer/i.test(v)) ? "Single player" : "", rating: typeof listing.aggregateRating?.ratingValue === "number" ? listing.aggregateRating.ratingValue : null, rating_count: typeof listing.aggregateRating?.ratingCount === "number" ? listing.aggregateRating.ratingCount : null, store_status: offers.some((v) => String(v.availability || "").endsWith("InStock")) ? "Published" : offers.length ? "Coming soon" : "Not on store", store_url: offers[0]?.url || target.toString(), image_url: qsdbImage(images[0] || "", url.origin), screenshots: images.slice(1,7).map((image) => qsdbImage(image, url.origin)), video_urls: trailer ? [new URL(trailer, target).toString()] : [] };
           if (!result.title) return json({ error: "No game details could be read from that page." }, 422, headers);
           return json(result, 200, headers);
         } catch (error) { return json({ error: error.message || "That listing could not be read." }, 502, headers); }
