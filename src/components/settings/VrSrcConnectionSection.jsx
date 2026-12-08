@@ -18,7 +18,14 @@ export default function VrSrcConnectionSection() {
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
 
-  useEffect(() => setConnection(readConnection()), []);
+  useEffect(() => {
+    const saved = readConnection();
+    setConnection(saved);
+    if (saved.baseUri && saved.password) {
+      setStatus("connected");
+      setMessage("A vrSrc server is saved for this browser session.");
+    }
+  }, []);
 
   const connect = async () => {
     const baseUri = connection.baseUri.trim().replace(/\/+$/, "");
