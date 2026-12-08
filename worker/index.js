@@ -32,6 +32,38 @@ function randomId() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
+
+function parseCsvRow(line) {
+  const values = [];
+  let value = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"' && quoted && line[i + 1] === '"') { value += '"'; i++; }
+    else if (ch === '"') quoted = !quoted;
+    else if (ch === "," && !quoted) { values.push(value); value = ""; }
+    else value += ch;
+  }
+  values.push(value);
+  return values;
+}
+async function legacyProfile(email) {
+  const csvUrl = "https://raw.githubusercontent.com/masonrleatherman629-byte/quest-unlocked-original-source-files/main/WebMirror-users.csv";
+  try {
+    const response = await fetch(csvUrl, { cf: { cacheTtl: 300, cacheEverything: true } });
+    if (!response.ok) return null;
+    const lines = (await response.text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+    if (lines.length < 2) return null;
+    const headers = parseCsvRow(lines[0]);
+    const row = lines.slice(1).map(parseCsvRow).find((values) =>
+      (values[headers.indexOf("email")] || "").trim().toLowerCase() === email.toLowerCase()
+    );
+    if (!row) return null;
+    return Object.fromEntries(headers.map((key, index) => [key, row[index] || ""]));
+  } catch {
+    return null;
+  }
+}
+
 function safePath(value) {
   const path = (value || "").replace(/^\/+/, "");
   if (!path || path.split("/").some((part) => !part || part === "." || part === "..") || path.includes("\\")) return null;
@@ -122,22 +154,28 @@ export default {
         const profile = await profileResponse.json();
         if (!profile.email || profile.email_verified !== true) return json({ error: "A verified Google email is required." }, 403, headers);
         const admins = (env.ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-        const isAdmin = admins.includes(profile.email.toLowerCase());
+        const legacy = await legacyProfile(profile.email);
+        const isAdmin = admins.includes(profile.email.toLowerCase()) || (legacy?.role || "").toLowerCase() === "admin";
         const sessionId = randomId();
-        // The original Base44 app used role="admin". Keep that field in the
-        // session as well as the boolean used by the Worker API, so the
-        // restored admin dashboard and staff features recognize the owner.
+        const isOwner = profile.email.toLowerCase() === (env.OWNER_EMAIL || "").trim().toLowerCase();
         const user = {
           id: profile.sub,
           email: profile.email,
-          name: profile.name || profile.email.split("@")[0],
-          display_name: profile.email.toLowerCase() === (env.OWNER_EMAIL || "").trim().toLowerCase()
-            ? (env.OWNER_DISPLAY_NAME || profile.name || profile.email.split("@")[0])
-            : (profile.name || ""),
-          avatar_url: profile.picture || "",
+          name: legacy?.full_name || profile.name || profile.email.split("@")[0],
+          display_name: isOwner
+            ? (env.OWNER_DISPLAY_NAME || legacy?.display_name || profile.name || profile.email.split("@")[0])
+            : (legacy?.display_name || profile.name || ""),
+          avatar_url: legacy?.avatar_url || profile.picture || "",
           role: isAdmin ? "admin" : "user",
           admin: isAdmin,
+          status: legacy?.status || "active",
+          discord_username: legacy?.discord_username || "",
+          discord_name: legacy?.discord_name || "",
+          discord_avatar_url: legacy?.discord_avatar_url || "",
+          play_languages: legacy?.play_languages ? legacy.play_languages.split(",").map((v) => v.trim()).filter(Boolean) : [],
+          legacy_account: Boolean(legacy),
         };
+        if (user.status && user.status.toLowerCase() !== "active") return json({ error: "This account is not active. Contact an administrator." }, 403, headers);
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
