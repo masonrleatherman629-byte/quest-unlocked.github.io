@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Gamepad2, Laptop, Monitor, Pencil, Terminal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AdminOnly from "@/components/admin/AdminOnly";
@@ -24,8 +23,8 @@ export const Route = createFileRoute("/_authed/admin_/launcher")({
 function AdminLauncherPage() {
   const builds = Route.useLoaderData();
   const router = useRouter();
-  const save = useServerFn(saveLauncherBuild);
-  const remove = useServerFn(deleteLauncherBuild);
+  const save = saveLauncherBuild;
+  const remove = deleteLauncherBuild;
 
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(false);
