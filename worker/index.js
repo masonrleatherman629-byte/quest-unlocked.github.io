@@ -463,6 +463,8 @@ export default {
         return json({ ok: true }, 200, headers);
       }
 
+      if (url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404, headers);
+      if (env.ASSETS) return env.ASSETS.fetch(request);
       return json({ error: "Not found." }, 404, headers);
     } catch (error) {
       return json({ error: error?.message || "Unexpected API error." }, 500, headers);
