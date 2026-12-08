@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,8 +19,8 @@ const KINDS = ["Release", "Patch", "Note"];
 
 export default function UpdatesPanel({ updates }) {
   const router = useRouter();
-  const create = useServerFn(createUpdate);
-  const remove = useServerFn(deleteUpdate);
+  const create = createUpdate;
+  const remove = deleteUpdate;
 
   const [form, setForm] = useState({ title: "", body: "", kind: "Note" });
   const [saving, setSaving] = useState(false);
