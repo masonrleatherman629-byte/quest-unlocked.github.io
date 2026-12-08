@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -57,7 +56,7 @@ const EMPTY = {
 // Adding a VR option: the game, the mod and its honest labels, all in one form.
 export default function VrModSubmitDialog({ open, onOpenChange, onSaved }) {
   const router = useRouter();
-  const create = useServerFn(createVrMod);
+  const create = createVrMod;
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
