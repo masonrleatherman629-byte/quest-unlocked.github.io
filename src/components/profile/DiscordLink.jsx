@@ -1,20 +1,15 @@
-const db = globalThis.__B44_DB__ || { auth:{ isAuthenticated: async()=>false, me: async()=>null }, entities:new Proxy({}, { get:()=>({ filter:async()=>[], get:async()=>null, create:async()=>({}), update:async()=>({}), delete:async()=>({}) }) }), integrations:{ Core:{ UploadFile:async()=>({ file_url:'' }) } } };
-
-
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
-
 import { useAuth } from "@/lib/AuthContext";
 import { getMyDiscord } from "@/lib/server-fns";
-
-const CONNECTOR_ID = "6b01925a0f42c3fb0f09d759";
+import { apiFetch, apiUrl } from "@/lib/api";
 
 export default function DiscordLink() {
-  const fetchDiscord = getMyDiscord;
   const { refresh } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [available, setAvailable] = useState(false);
   const [connected, setConnected] = useState(false);
   const [discord, setDiscord] = useState(null);
   const [working, setWorking] = useState(false);
@@ -22,50 +17,34 @@ export default function DiscordLink() {
 
   const load = useCallback(async () => {
     try {
-      const result = await fetchDiscord();
+      const result = await getMyDiscord();
+      setAvailable(result.available);
       setConnected(result.connected);
       setDiscord(result.discord ?? null);
       setError("");
-    } catch {
-      setError("Discord couldn't be reached just now.");
+    } catch (err) {
+      setError(err?.message || "Discord couldn't be reached just now.");
     } finally {
       setLoading(false);
     }
-  }, [fetchDiscord]);
+  }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  const connect = async () => {
+  const connect = () => {
     setWorking(true);
-    setError("");
-    try {
-      const url = await db.connectors.connectAppUser(CONNECTOR_ID);
-      const popup = window.open(url, "_blank", "width=520,height=760");
-      const timer = setInterval(() => {
-        if (!popup || popup.closed) {
-          clearInterval(timer);
-          load();
-          refresh();
-          setWorking(false);
-        }
-      }, 500);
-    } catch {
-      setError("The Discord window could not be opened.");
-      setWorking(false);
-    }
+    window.location.assign(apiUrl("/api/discord/connect"));
   };
 
   const disconnect = async () => {
     setWorking(true);
     setError("");
     try {
-      await db.connectors.disconnectAppUser(CONNECTOR_ID);
-      setConnected(false);
-      setDiscord(null);
-    } catch {
-      setError("Discord could not be disconnected.");
+      await apiFetch("/api/discord/disconnect", { method: "POST" });
+      await refresh();
+      await load();
+    } catch (err) {
+      setError(err?.message || "Discord could not be disconnected.");
     } finally {
       setWorking(false);
     }
@@ -82,37 +61,29 @@ export default function DiscordLink() {
               : "Link your Discord account so your Discord name shows on your profile."}
           </p>
         </div>
-
         {loading ? (
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Checking…
+            <Loader2 className="h-4 w-4 animate-spin" /> Checking…
           </span>
         ) : connected ? (
           <Button variant="outline" size="sm" onClick={disconnect} disabled={working}>
             {working && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Disconnect
           </Button>
-        ) : (
+        ) : available ? (
           <Button size="sm" onClick={connect} disabled={working}>
             {working && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Connect Discord
           </Button>
-        )}
+        ) : null}
       </div>
-
       {connected && discord && (
         <div className="mt-4 flex items-center gap-3 rounded-lg border border-border bg-background/40 p-3">
           {discord.avatar_url ? (
-            <Image
-              src={discord.avatar_url}
-              alt=""
-              className="h-11 w-11 rounded-full"
-              fittingType="fill"
-            />
+            <Image src={discord.avatar_url} alt="" className="h-11 w-11 rounded-full" fittingType="fill" />
           ) : (
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-discord/20 font-heading text-sm font-semibold text-discord">
-              {discord.name.slice(0, 1).toUpperCase()}
+              {(discord.name || discord.username || "?").slice(0, 1).toUpperCase()}
             </div>
           )}
           <div>
@@ -121,7 +92,11 @@ export default function DiscordLink() {
           </div>
         </div>
       )}
-
+      {!loading && !available && !connected && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Discord linking is not configured yet. Add a Discord OAuth application to the Cloudflare Worker to enable it.
+        </p>
+      )}
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
     </div>
   );
