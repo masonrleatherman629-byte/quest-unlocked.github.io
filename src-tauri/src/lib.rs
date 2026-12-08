@@ -220,6 +220,11 @@ fn download_game(app: AppHandle, id: String, title: String, url: String) -> Resu
             file.flush().map_err(|e| e.to_string())?;
             drop(file);
             fs::rename(&temp, &path).map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            if matches!(ext.to_ascii_lowercase().as_str(), "appimage" | "bin") {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+            }
             Ok((path, downloaded, total))
         })();
         match outcome {
