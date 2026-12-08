@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, useRouter, Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Gamepad2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
@@ -29,10 +28,10 @@ export const Route = createFileRoute("/_authed/admin_/publishers")({
 function AdminPublishersPage() {
   const { publishers, games } = Route.useLoaderData();
   const router = useRouter();
-  const create = useServerFn(createPublisher);
-  const update = useServerFn(updatePublisher);
-  const remove = useServerFn(deletePublisher);
-  const assignGame = useServerFn(updateGame);
+  const create = createPublisher;
+  const update = updatePublisher;
+  const remove = deletePublisher;
+  const assignGame = updateGame;
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
