@@ -28,6 +28,127 @@ function setCookie(name, value, maxAge) {
 function clearCookie(name) {
   return name + "=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0";
 }
+
+
+// Quest Store and version-page import helpers. All remote page reads happen in the Worker.
+const QSDB_ORIGIN = "https://queststoredb.com";
+const IMPORT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36";
+let qsdbCache = { at: 0, slugs: null };
+const normalizeGameTitle = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+async function qsdbSlugs() {
+  if (qsdbCache.slugs && Date.now() - qsdbCache.at < 600000) return qsdbCache.slugs;
+  const response = await fetch(QSDB_ORIGIN + "/sitemap.xml", { headers: { "user-agent": IMPORT_UA } });
+  if (!response.ok) throw new Error("Quest Store catalogue is unavailable.");
+  const xml = await response.text();
+  const map = new Map();
+  for (const match of xml.matchAll(/<loc>https:\/\/queststoredb\.com\/(?:game|app)\/([^<]+)<\/loc>/g)) {
+    const slug = match[1].replace(/\/$/, "");
+    map.set(normalizeGameTitle(slug.replace(/-\d+$/, "")), slug);
+  }
+  qsdbCache = { at: Date.now(), slugs: map };
+  return map;
+}
+function findQsdbSlug(slugs, title) {
+  const key = normalizeGameTitle(title);
+  if (key.length < 3) return null;
+  if (slugs.has(key)) return slugs.get(key);
+  if (key.length < 6) return null;
+  let best = null;
+  for (const [candidate, slug] of slugs) {
+    if ((candidate.startsWith(key) || key.startsWith(candidate)) && (!best || candidate.length > best.length)) best = { candidate, slug };
+  }
+  return best?.slug || null;
+}
+async function qsdbPage(slug) {
+  const response = await fetch(QSDB_ORIGIN + "/game/" + encodeURIComponent(slug) + "/", { headers: { "user-agent": IMPORT_UA } });
+  if (!response.ok) return null;
+  const html = await response.text();
+  const raw = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i)?.[1];
+  if (!raw) return null;
+  try {
+    const payload = JSON.parse(raw);
+    const listing = payload["@graph"]?.[0] || payload;
+    return listing?.name ? { listing, html } : null;
+  } catch { return null; }
+}
+function qsdbImage(url) {
+  if (!url || !/^https:\/\//i.test(url)) return "";
+  return "/api/store-image?url=" + encodeURIComponent(url);
+}
+async function qsdbDetails(slug) {
+  const page = await qsdbPage(slug);
+  if (!page) return null;
+  const { listing, html } = page;
+  const offers = Array.isArray(listing.offers) ? listing.offers : listing.offers ? [listing.offers] : [];
+  const modes = (Array.isArray(listing.playMode) ? listing.playMode : [listing.playMode]).filter(Boolean).map(String);
+  const single = modes.some((mode) => /SinglePlayer/i.test(mode));
+  const multi = modes.some((mode) => /MultiPlayer/i.test(mode));
+  const images = (Array.isArray(listing.image) ? listing.image : [listing.image]).filter((v) => typeof v === "string" && v);
+  const shots = new Map();
+  for (const match of html.matchAll(/\/media\/([^"'\s]*?_screenshots_(\d+)\.(?:webp|jpg|jpeg|png))/gi)) {
+    const index = Number(match[2]), small = match[1].includes("_small_screenshots_");
+    if (!shots.has(index) || (shots.get(index).small && !small)) shots.set(index, { url: QSDB_ORIGIN + "/media/" + match[1], small });
+  }
+  const videoPatterns = [
+    /<video[^>]*data-carousel-video[^>]*\ssrc="([^"]+)"/i,
+    /<video(?![^>]*\bautoplay\b)[^>]*\ssrc="([^"]+\.mp4[^"]*)"/i,
+    /<meta[^>]+property="og:video(?::url)?"[^>]+content="([^"]+)"/i,
+    /<video[^>]*\ssrc="([^"]+\.mp4[^"]*)"/i
+  ];
+  let trailer = "";
+  for (const pattern of videoPatterns) { const found = html.match(pattern)?.[1]; if (found) { trailer = found.replace(/&amp;/g, "&"); break; } }
+  const genres = (Array.isArray(listing.genre) ? listing.genre : [listing.genre]).filter((v) => typeof v === "string" && v).slice(0, 8);
+  const offersInStock = offers.some((offer) => String(offer.availability || "").endsWith("InStock"));
+  return {
+    source: "Quest Store DB", title: listing.name,
+    developer: listing.creator?.name || listing.author?.name || listing.publisher?.name || "",
+    description: typeof listing.description === "string" ? listing.description.trim() : "",
+    release_date: typeof listing.datePublished === "string" ? listing.datePublished.slice(0, 10) : "",
+    genres, store_status: offersInStock ? "Published" : offers.length ? "Coming soon" : "Not on store",
+    store_url: offers[0]?.url || "", rating: typeof listing.aggregateRating?.ratingValue === "number" ? listing.aggregateRating.ratingValue : null,
+    rating_count: typeof listing.aggregateRating?.ratingCount === "number" ? listing.aggregateRating.ratingCount : null,
+    players: single && multi ? "Both" : multi ? "Multiplayer" : single ? "Single player" : "",
+    image_url: qsdbImage(images[0] || ""),
+    screenshots: [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url)).slice(0, 8).length
+      ? [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url)).slice(0, 8)
+      : images.slice(1, 7).map(qsdbImage),
+    video_urls: trailer ? [trailer] : []
+  };
+}
+function safeImportUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error("Enter a valid webpage link."); }
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Only secure HTTPS links can be imported.");
+  const host = url.hostname.toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+      /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === "169.254.169.254") {
+    throw new Error("That webpage address is not allowed.");
+  }
+  return url;
+}
+function parseVersionTable(html) {
+  const strip = (value) => value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
+  const isoDate = (value) => {
+    if (!value) return "";
+    if (/^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0,10);
+    const time = Date.parse(value);
+    return Number.isNaN(time) ? value : new Date(time).toISOString().slice(0,10);
+  };
+  const tables = [...html.matchAll(/<table[\s\S]*?<\/table>/gi)].map((m) => m[0]);
+  const table = tables.find((v) => /version\s*name/i.test(v)) || tables.find((v) => /version/i.test(v));
+  if (!table) return [];
+  const rows = [...table.matchAll(/<tr[\s\S]*?<\/tr>/gi)].map((m) => [...m[0].matchAll(/<(?:td|th)[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)].map((c) => strip(c[1])));
+  const [header, ...body] = rows;
+  if (!header) return [];
+  const col = (pattern, fallback) => { const i = header.findIndex((v) => pattern.test(v.toLowerCase())); return i < 0 ? fallback : i; };
+  const nameAt = col(/version\s*name|^version$/,0), codeAt = col(/code/,1), sizeAt = col(/size/,2), dateAt = col(/date/,3), statusAt = col(/status/,4);
+  return body.map((cells) => {
+    const state = cells[statusAt] || "";
+    return { version_name: (cells[nameAt] || "").trim(), version_code: (cells[codeAt] || "").trim(), size_label: (cells[sizeAt] || "").trim(), release_date: isoDate(cells[dateAt] || ""), status: /archive/i.test(state) ? "In Archive" : /release|latest|current|live/i.test(state) ? "Released" : "Outdated", source: "Store" };
+  }).filter((row) => row.version_name).slice(0,200);
+}
+
 function randomId() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
@@ -354,6 +475,72 @@ export default {
         return json({ ok: true }, 200, { ...headers, "set-cookie": clearCookie("qu_session") });
       }
 
+
+
+      if (url.pathname === "/api/admin/quest-store/lookup" && request.method === "POST") {
+        const user = await currentUser(request, env);
+        if (!user?.admin) return json({ error: "Administrator permission required." }, user ? 403 : 401, headers);
+        const body = await request.json().catch(() => ({}));
+        const title = String(body.title || "").trim().slice(0,120);
+        if (!title) return json({ error: "Enter a game title." }, 400, headers);
+        try {
+          const slug = findQsdbSlug(await qsdbSlugs(), title);
+          const page = slug ? await qsdbPage(slug) : null;
+          if (!page) return json({ found: false, store_status: "Not on store", rating: null, rating_count: null, store_url: null, player_modes: [], players: "" }, 200, headers);
+          const listing = page.listing;
+          const offers = Array.isArray(listing.offers) ? listing.offers : listing.offers ? [listing.offers] : [];
+          const modes = (Array.isArray(listing.playMode) ? listing.playMode : [listing.playMode]).filter(Boolean).map(String);
+          const single = modes.some((v) => /SinglePlayer/i.test(v)), multi = modes.some((v) => /MultiPlayer/i.test(v));
+          return json({ found: true, source: "Quest Store DB", store_status: offers.some((v) => String(v.availability || "").endsWith("InStock")) ? "Published" : offers.length ? "Coming soon" : "Not on store", rating: typeof listing.aggregateRating?.ratingValue === "number" ? listing.aggregateRating.ratingValue : null, rating_count: typeof listing.aggregateRating?.ratingCount === "number" ? listing.aggregateRating.ratingCount : null, store_url: offers[0]?.url || null, player_modes: [], players: single && multi ? "Both" : multi ? "Multiplayer" : single ? "Single player" : "" }, 200, headers);
+        } catch (error) { return json({ error: error.message || "Quest Store lookup failed." }, 502, headers); }
+      }
+      if (url.pathname === "/api/admin/quest-store/import-link" && request.method === "POST") {
+        const user = await currentUser(request, env);
+        if (!user?.admin) return json({ error: "Administrator permission required." }, user ? 403 : 401, headers);
+        const body = await request.json().catch(() => ({}));
+        let target;
+        try { target = safeImportUrl(String(body.url || "")); } catch (error) { return json({ error: error.message }, 400, headers); }
+        const slugParts = target.pathname.split("/").filter(Boolean).map((v) => v.replace(/\.html?$/i,""));
+        let slug = slugParts.pop() || "";
+        if (/^\d+$/.test(slug)) slug = (slugParts.pop() || "").replace(/-\d+$/,"") || slug;
+        else slug = slug.replace(/-\d+$/,"");
+        try {
+          if (slug.length >= 3) {
+            const slugs = await qsdbSlugs();
+            const match = findQsdbSlug(slugs, slug) || [...slugs.values()].find((v) => v.endsWith("-" + slug)) || null;
+            const details = match ? await qsdbDetails(match) : null;
+            if (details) return json(details, 200, headers);
+          }
+          const response = await fetch(target.toString(), { headers: { "user-agent": IMPORT_UA, accept: "text/html" }, redirect: "follow" });
+          if (!response.ok) return json({ error: "That page could not be read. Check the link and try again." }, 400, headers);
+          const html = (await response.text()).slice(0, 2000000);
+          const raw = html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
+          let listing = {};
+          if (raw) { try { const parsed = JSON.parse(raw); listing = parsed["@graph"]?.[0] || parsed; } catch {} }
+          const offers = Array.isArray(listing.offers) ? listing.offers : listing.offers ? [listing.offers] : [];
+          const modes = (Array.isArray(listing.playMode) ? listing.playMode : [listing.playMode]).filter(Boolean).map(String);
+          const images = (Array.isArray(listing.image) ? listing.image : [listing.image]).filter((v) => typeof v === "string" && v);
+          const trailer = html.match(/<video(?![^>]*\bautoplay\b)[^>]*\ssrc=["']([^"']+\.mp4[^"']*)/i)?.[1] || "";
+          const genres = (Array.isArray(listing.genre) ? listing.genre : [listing.genre]).filter((v) => typeof v === "string" && v);
+          const result = { title: listing.name || "", developer: listing.creator?.name || listing.author?.name || "", description: typeof listing.description === "string" ? listing.description.trim() : "", release_date: typeof listing.datePublished === "string" ? listing.datePublished.slice(0,10) : "", genres, players: modes.some((v) => /SinglePlayer/i.test(v)) && modes.some((v) => /MultiPlayer/i.test(v)) ? "Both" : modes.some((v) => /MultiPlayer/i.test(v)) ? "Multiplayer" : modes.some((v) => /SinglePlayer/i.test(v)) ? "Single player" : "", rating: typeof listing.aggregateRating?.ratingValue === "number" ? listing.aggregateRating.ratingValue : null, rating_count: typeof listing.aggregateRating?.ratingCount === "number" ? listing.aggregateRating.ratingCount : null, store_status: offers.some((v) => String(v.availability || "").endsWith("InStock")) ? "Published" : offers.length ? "Coming soon" : "Not on store", store_url: offers[0]?.url || target.toString(), image_url: qsdbImage(images[0] || ""), screenshots: images.slice(1,7).map(qsdbImage), video_urls: trailer ? [new URL(trailer, target).toString()] : [] };
+          if (!result.title) return json({ error: "No game details could be read from that page." }, 422, headers);
+          return json(result, 200, headers);
+        } catch (error) { return json({ error: error.message || "That listing could not be read." }, 502, headers); }
+      }
+      if (url.pathname === "/api/admin/game-versions/import" && request.method === "POST") {
+        const user = await currentUser(request, env);
+        if (!user?.admin) return json({ error: "Administrator permission required." }, user ? 403 : 401, headers);
+        const body = await request.json().catch(() => ({}));
+        let target;
+        try { target = safeImportUrl(String(body.url || "")); } catch (error) { return json({ error: error.message }, 400, headers); }
+        try {
+          const response = await fetch(target.toString(), { headers: { "user-agent": IMPORT_UA, accept: "text/html" }, redirect: "follow" });
+          if (!response.ok) return json({ error: "That page could not be read. Check the link and try again." }, 400, headers);
+          const rows = parseVersionTable((await response.text()).slice(0,2000000));
+          if (!rows.length) return json({ error: "No version table was found on that page." }, 400, headers);
+          return json({ rows }, 200, headers);
+        } catch (error) { return json({ error: error.message || "That version list could not be read." }, 502, headers); }
+      }
 
       if (url.pathname.startsWith("/api/entities/")) {
         const parts = url.pathname.slice("/api/entities/".length).split("/").map(decodeURIComponent);
