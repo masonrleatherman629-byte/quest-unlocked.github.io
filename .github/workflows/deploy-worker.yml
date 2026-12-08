@@ -6,6 +6,13 @@ on:
     branches: ["main"]
     paths:
       - "worker/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - "tailwind.config.js"
+      - "postcss.config.js"
       - ".github/workflows/deploy-worker.yml"
 
 jobs:
@@ -16,9 +23,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: Build the frontend for Worker assets
+        run: |
+          npm run build
+          cp dist/client/_shell.html dist/client/index.html
+          cp dist/client/_shell.html dist/client/404.html
+        env:
+          VITE_API_BASE: https://quest-unlocked-github-io.questunlocked-login.workers.dev
       - name: Install Wrangler
         run: npm install --global wrangler
-      - name: Deploy Worker
+      - name: Deploy Worker and frontend assets
         run: wrangler deploy --config worker/wrangler.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
