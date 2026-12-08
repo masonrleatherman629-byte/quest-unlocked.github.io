@@ -16,6 +16,7 @@
 <div class="sectionhead" id="settings"><h2>Platform support</h2></div><div class="empty">Desktop: Windows, macOS and Linux. Mobile/headsets: Android and Meta Quest require separate native builds and device-specific launch permissions. This browser preview cannot launch installed apps or inspect local files.</div>
 <p class="note">This is the first visual shell, not a finished native launcher. Local game detection, executable launching, headset integration, update delivery, plugin sandboxing and reliable FPS estimates require the native app components.</p>
 </main></div>
+<aside id="downloadsTray" class="download-tray"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Downloads</strong><button class="btn" id="closeDownloads">Hide</button></div><div id="downloadRows"><p class="count">Your downloads will appear here.</p></div></aside>
 <script>
 const API="https://quest-unlocked-github-io.questunlocked-login.workers.dev";
 const native=!!window.__TAURI__?.core?.invoke;
