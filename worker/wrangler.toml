@@ -7,12 +7,18 @@ binding = "SESSIONS"
 id = "46d2dec5217b437fb88d014961b571e1"
 
 [vars]
-SITE_URL = "https://quest-unlocked.github.io/"
+SITE_URL = "https://quest-unlocked-github-io.questunlocked-login.workers.dev/"
 GH_STORAGE_REPO = "masonrleatherman629-byte/quest-unlocked-storage"
 GH_STORAGE_BRANCH = "main"
-ALLOWED_ORIGINS = "https://quest-unlocked.github.io"
+ALLOWED_ORIGINS = "https://quest-unlocked.github.io,https://quest-unlocked-github-io.questunlocked-login.workers.dev"
 GOOGLE_CLIENT_ID = "953786110597-v2b1hnq1nh3r5hu0b96k3o4j0i36ionr.apps.googleusercontent.com"
 GOOGLE_CALLBACK_URL = "https://quest-unlocked-github-io.questunlocked-login.workers.dev/api/auth/callback"
 ADMIN_EMAILS = "quest.unlocked.moon@gmail.com"
 OWNER_EMAIL = "quest.unlocked.moon@gmail.com"
 OWNER_DISPLAY_NAME = "moon-the-one&only"
+
+[assets]
+directory = "../dist/client"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
