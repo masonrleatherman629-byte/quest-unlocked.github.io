@@ -108,7 +108,7 @@ const ADMIN_WRITE = new Set(["Game","Bundle","Publisher","Update","GuideSection"
 const PUBLIC_READ = new Set(["Game","Bundle","Publisher","Update","Download","GameVote","Comment","GuideSection","LauncherBuild","SiteConfig","TeamMember","VrMod","Benchmark"]);
 const OWNER_READ = new Set(["Favorite","GameRequest"]);
 const USER_WRITE = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
-const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark"]);
+const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest"]);
 const ENTITY_PREFIX = "entity:";
 function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
 async function readEntity(env, name, id) {
@@ -138,7 +138,7 @@ function entityCanRead(name, row, user) {
   return false;
 }
 function entityCanCreate(name, user) {
-  if (name === "Download") return true;
+  if (name === "Download" || name === "GameRequest") return true;
   if (!user) return false;
   if (ADMIN_WRITE.has(name)) return Boolean(user.admin);
   if (USER_WRITE.has(name) || name === "User") return true;
@@ -296,7 +296,7 @@ export default {
           if (name === "User" && (!user || (data.id && data.id !== user.id))) return json({ error: "Invalid user record." }, 403, headers);
           const now = new Date().toISOString();
           const recordId = name === "User" ? user.id : crypto.randomUUID();
-          const row = { ...data, id: recordId, created_by_id: name === "Download" ? (user?.id || "") : user.id, created_date: now, updated_date: now };
+          const row = { ...data, id: recordId, created_by_id: (name === "Download" || name === "GameRequest") ? (user?.id || "") : user.id, created_date: now, updated_date: now };
           if (name === "VrMod" && !user.admin) row.approved = false;
           await env.SESSIONS.put(entityKey(name, recordId), JSON.stringify(row));
           return json({ item: row }, 201, headers);
@@ -307,6 +307,9 @@ export default {
           if (!entityCanChange(name, existing, user)) return json({ error: "You do not have permission to edit this record." }, user ? 403 : 401, headers);
           const patch = await request.json();
           if (!patch || typeof patch !== "object" || Array.isArray(patch)) return json({ error: "Invalid record data." }, 400, headers);
+          if (name === "GameRequest" && !user.admin) {
+            for (const key of Object.keys(patch)) if (key !== "messages") delete patch[key];
+          }
           delete patch.id; delete patch.created_by_id; delete patch.created_date; delete patch.admin; delete patch.email;
           // Only an administrator may change another member's role. Members
           // can never promote themselves, and the public API cannot set admin
@@ -353,7 +356,7 @@ export default {
         if (request.method === "DELETE" && id) {
           const existing = await readEntity(env, name, id);
           if (!existing) return json({ error: "Record not found." }, 404, headers);
-          if (!entityCanChange(name, existing, user)) return json({ error: "You do not have permission to delete this record." }, user ? 403 : 401, headers);
+          if (!entityCanChange(name, existing, user) || (name === "GameRequest" && !user.admin)) return json({ error: "You do not have permission to delete this record." }, user ? 403 : 401, headers);
           await env.SESSIONS.delete(entityKey(name, id));
           return json({ ok: true }, 200, headers);
         }
