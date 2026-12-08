@@ -48,6 +48,72 @@ fn add_local_game(app: AppHandle, title: String, path: String) -> Result<Vec<Loc
     Ok(games)
 }
 
+fn steam_library_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(base) = std::env::var("ProgramFiles(x86)") { roots.push(PathBuf::from(base).join("Steam")); }
+        if let Ok(base) = std::env::var("ProgramFiles") { roots.push(PathBuf::from(base).join("Steam")); }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") { roots.push(PathBuf::from(home).join("Library/Application Support/Steam")); }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            roots.push(PathBuf::from(&home).join(".local/share/Steam"));
+            roots.push(PathBuf::from(home).join(".steam/steam"));
+        }
+    }
+    let mut libraries = roots.clone();
+    for root in &roots {
+        let config = root.join("steamapps/libraryfolders.vdf");
+        if let Ok(contents) = fs::read_to_string(config) {
+            for line in contents.lines().filter(|line| line.contains("\"path\"")) {
+                let parts: Vec<&str> = line.split('"').collect();
+                if let Some(raw) = parts.get(3) {
+                    libraries.push(PathBuf::from(raw.replace("\\\\", "\\")));
+                }
+            }
+        }
+    }
+    libraries.sort();
+    libraries.dedup();
+    libraries
+}
+
+#[tauri::command]
+fn scan_steam_games(app: AppHandle) -> Result<Vec<LocalGame>, String> {
+    let mut games = read_library(&app)?;
+    let mut known: std::collections::HashSet<String> = games.iter().map(|g| g.path.clone()).collect();
+    let mut found = 0usize;
+    for root in steam_library_roots() {
+        let steamapps = root.join("steamapps");
+        let entries = match fs::read_dir(&steamapps) { Ok(value) => value, Err(_) => continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let filename = match path.file_name().and_then(|v| v.to_str()) { Some(v) => v, None => continue };
+            if !filename.starts_with("appmanifest_") || !filename.ends_with(".acf") { continue; }
+            let app_id = filename.trim_start_matches("appmanifest_").trim_end_matches(".acf");
+            if !app_id.chars().all(|c| c.is_ascii_digit()) { continue; }
+            let launch_uri = format!("steam://rungameid/{}", app_id);
+            if known.contains(&launch_uri) { continue; }
+            let contents = match fs::read_to_string(path) { Ok(v) => v, Err(_) => continue };
+            let title = contents.lines().find_map(|line| {
+                let trimmed = line.trim();
+                if trimmed.starts_with("\"name\"") { trimmed.split('"').nth(3).map(|v| v.to_string()) } else { None }
+            }).unwrap_or_else(|| format!("Steam game {}", app_id));
+            games.push(LocalGame { id: format!("steam-{}", app_id), title, path: launch_uri.clone(), added_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() });
+            known.insert(launch_uri);
+            found += 1;
+        }
+    }
+    write_library(&app, &games)?;
+    let _ = found;
+    Ok(games)
+}
+
 #[tauri::command]
 fn remove_local_game(app: AppHandle, id: String) -> Result<Vec<LocalGame>, String> {
     let mut games = read_library(&app)?;
@@ -60,9 +126,19 @@ fn remove_local_game(app: AppHandle, id: String) -> Result<Vec<LocalGame>, Strin
 fn launch_local_game(app: AppHandle, id: String) -> Result<(), String> {
     let games = read_library(&app)?;
     let game = games.iter().find(|g| g.id == id).ok_or("Game not found in your library.")?;
+    if game.path.starts_with("steam://rungameid/") {
+        #[cfg(target_os = "windows")]
+        { return Command::new("cmd").args(["/C", "start", "", &game.path]).spawn().map(|_| ()).map_err(|e| format!("Could not open Steam: {e}")); }
+        #[cfg(target_os = "macos")]
+        { return Command::new("open").arg(&game.path).spawn().map(|_| ()).map_err(|e| format!("Could not open Steam: {e}")); }
+        #[cfg(target_os = "linux")]
+        { return Command::new("xdg-open").arg(&game.path).spawn().map(|_| ()).map_err(|e| format!("Could not open Steam: {e}")); }
+    }
     let executable = PathBuf::from(&game.path);
     if !executable.is_file() && !(cfg!(target_os = "macos") && game.path.ends_with(".app") && executable.is_dir()) { return Err("The game file no longer exists. Remove it and add it again.".into()); }
-    if cfg!(target_os = "macos") && game.path.ends_with(".app") { Command::new("open").arg(executable).spawn() } else { Command::new(executable).spawn() }.map(|_| ()).map_err(|e| format!("Could not launch game: {e}"))
+    if cfg!(target_os = "macos") && game.path.ends_with(".app") { Command::new("open").arg(executable).spawn() }
+    else if game.path.ends_with(".sh") { Command::new("sh").arg(executable).spawn() }
+    else { Command::new(executable).spawn() }.map(|_| ()).map_err(|e| format!("Could not launch game: {e}"))
 }
 
 
@@ -200,7 +276,7 @@ fn get_device_info() -> DeviceInfo {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![list_local_games, add_local_game, remove_local_game, launch_local_game, download_game, get_device_info])
+        .invoke_handler(tauri::generate_handler![list_local_games, add_local_game, remove_local_game, scan_steam_games, launch_local_game, download_game, get_device_info])
         .run(tauri::generate_context!())
         .expect("error while running Quest Unlocked Launcher");
 }
