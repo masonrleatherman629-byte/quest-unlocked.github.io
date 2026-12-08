@@ -748,6 +748,50 @@ export default {
         return json({ error: "Method not allowed." }, 405, headers);
       }
 
+      if (url.pathname === "/api/vrsrc/check" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        let target;
+        try { target = new URL(String(body.baseUri || "")); } catch { return json({ available: false, error: "Enter a valid server URL." }, 400, headers); }
+        const host = target.hostname.toLowerCase().replace(/\.$/, "");
+        const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+        const privateIp = ipv4 && (() => {
+          const [a,b,c,d] = ipv4.slice(1).map(Number);
+          if ([a,b,c,d].some((n) => n > 255)) return true;
+          return a === 0 || a === 10 || a === 127 || a >= 224 ||
+            (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+            (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 0 || b === 168)) ||
+            (a === 198 && (b === 18 || b === 19)) || (a === 255 && b === 255 && c === 255 && d === 255);
+        })();
+        if (target.protocol !== "https:" || target.username || target.password || target.port && target.port !== "443" ||
+            !host.includes(".") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+            host.endsWith(".internal") || host.endsWith(".test") || privateIp || host.startsWith("[")) {
+          return json({ available: false, error: "Use a public HTTPS server URL." }, 400, headers);
+        }
+        target.pathname = target.pathname.replace(/\/+$/, "") + "/meta.7z";
+        target.search = "";
+        target.hash = "";
+        let upstream;
+        try {
+          upstream = await fetch(target.toString(), {
+            method: "GET",
+            headers: { range: "bytes=0-0", accept: "application/octet-stream" },
+            redirect: "manual",
+            signal: AbortSignal.timeout(10000),
+          });
+        } catch {
+          return json({ available: false, error: "Could not reach that server. Check the URL and try again." }, 502, headers);
+        }
+        if ([301,302,303,307,308].includes(upstream.status)) {
+          await upstream.body?.cancel();
+          return json({ available: false, error: "The metadata endpoint redirected. Enter its final HTTPS server URL." }, 400, headers);
+        }
+        const type = (upstream.headers.get("content-type") || "").toLowerCase();
+        const available = upstream.ok && (upstream.status === 206 || type.includes("7z") || type.includes("octet-stream") || type.includes("application/binary"));
+        await upstream.body?.cancel();
+        if (!available) return json({ available: false, error: upstream.status === 404 ? "This server does not expose /meta.7z." : "The server responded, but /meta.7z was not available." }, 502, headers);
+        return json({ available: true, metadata: "meta.7z" }, 200, headers);
+      }
+
       if (url.pathname === "/api/store-image" && request.method === "GET") {
         const target = url.searchParams.get("url") || "";
         let parsed;
