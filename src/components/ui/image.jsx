@@ -2,6 +2,7 @@ const db = globalThis.__B44_DB__ || { auth:{ isAuthenticated: async()=>false, me
 
 import * as React from "react"
 import { ResponsiveImage } from "./responsive-image"
+import { apiUrl } from "@/lib/api"
 import {
   getOriginalImageUrl,
   IMAGE_LOAD_MODE,
@@ -23,7 +24,7 @@ const FALLBACK_IMAGE_URL =
 const Image = React.forwardRef(
   (
     {
-      src: source,
+      src: sourceValue,
       fittingType = "fill",
       originWidth,
       originHeight,
@@ -35,6 +36,9 @@ const Image = React.forwardRef(
     },
     ref
   ) => {
+    const source = typeof sourceValue === "string" && sourceValue.startsWith("/api/store-image")
+      ? apiUrl(sourceValue)
+      : sourceValue
     const [previewSource, setPreviewSource] = React.useState(null)
     const preview = previewSource?.source === source ? previewSource : null
     const src = preview ? preview.value : source
