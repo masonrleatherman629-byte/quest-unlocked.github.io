@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Bot, Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,8 +13,8 @@ import { getBotIdentity, saveBotConfig } from "@/lib/bot-config-fns";
 // The bot's settings, kept with the rest of Manage: what posts, where, and as whom.
 export default function DiscordBotPanel({ config }) {
   const router = useRouter();
-  const save = useServerFn(saveBotConfig);
-  const loadIdentity = useServerFn(getBotIdentity);
+  const save = saveBotConfig;
+  const loadIdentity = getBotIdentity;
   const [form, setForm] = useState(config);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
