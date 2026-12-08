@@ -523,11 +523,12 @@ export default {
         const fileResponse = await fetch(rawUrl, { headers: { authorization: "Bearer " + env.GH_STORAGE_TOKEN, "user-agent": "Quest-Unlocked-Storage" } });
         if (!fileResponse.ok) return json({ error: "File not found." }, fileResponse.status === 404 ? 404 : 502, headers);
         const filename = path.split("/").pop().replace(/["\r\n]/g, "");
+        const disposition = /^(avatars|artwork|videos)\//.test(path.slice("uploads/".length)) ? "inline" : "attachment";
         return new Response(fileResponse.body, { status: 200, headers: {
           ...headers,
           "content-type": fileResponse.headers.get("content-type") || "application/octet-stream",
           "content-length": fileResponse.headers.get("content-length") || "",
-          "content-disposition": 'attachment; filename="' + filename + '"',
+          "content-disposition": disposition + '; filename="' + filename + '"',
           "cache-control": "public, max-age=300",
           "x-content-type-options": "nosniff",
         }});
