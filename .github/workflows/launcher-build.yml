@@ -9,6 +9,9 @@ on:
       - "package.json"
       - ".github/workflows/launcher-build.yml"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -45,3 +48,21 @@ jobs:
           name: quest-unlocked-launcher-${{ matrix.name }}
           path: src-tauri/target/release/bundle/**
           if-no-files-found: error
+
+  publish:
+    name: Publish desktop installers
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download platform installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-build-${{ github.run_number }}
+          name: Quest Unlocked Launcher — build ${{ github.run_number }}
+          files: release-assets/**/*
+          generate_release_notes: true
+          make_latest: true
