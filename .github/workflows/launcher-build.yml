@@ -28,6 +28,8 @@ jobs:
             name: macos
           - platform: ubuntu-22.04
             name: linux
+          - platform: ubuntu-22.04-arm
+            name: linux-arm64
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
