@@ -78,7 +78,7 @@ fn safe_download_url(raw: &str) -> Result<url::Url, String> {
     if let Ok(ip) = host.parse::<IpAddr>() {
         let blocked = match ip {
             IpAddr::V4(v) => v.is_private() || v.is_loopback() || v.is_link_local() || v.is_unspecified() || v.is_broadcast() || v.is_multicast(),
-            IpAddr::V6(v) => !(v.is_global()),
+            IpAddr::V6(v) => { let b = v.octets(); v.is_loopback() || v.is_unspecified() || (b[0] & 0xfe) == 0xfc || (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) || b[0] == 0xff },
         };
         if blocked { return Err("Private network download addresses are blocked.".into()); }
     }
@@ -94,6 +94,7 @@ struct DownloadProgress {
     status: String,
     path: Option<String>,
     error: Option<String>,
+    game_id: String,
 }
 
 #[tauri::command]
@@ -102,6 +103,7 @@ fn download_game(app: AppHandle, id: String, title: String, url: String) -> Resu
     let job_id = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis().to_string();
     let app_handle = app.clone();
     let job = job_id.clone();
+    let game_id = id;
     std::thread::spawn(move || {
         let outcome = (|| -> Result<(PathBuf, u64, Option<u64>), String> {
             let initial = safe_download_url(&url)?;
@@ -137,7 +139,7 @@ fn download_game(app: AppHandle, id: String, title: String, url: String) -> Resu
                 downloaded += count as u64;
                 if downloaded > MAX_DOWNLOAD { let _ = fs::remove_file(&temp); return Err("Download exceeded the 20 GB safety limit.".into()); }
                 file.write_all(&buffer[..count]).map_err(|e| e.to_string())?;
-                let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title: title.clone(), downloaded, total, status: "downloading".into(), path: None, error: None });
+                let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title: title.clone(), downloaded, total, status: "downloading".into(), path: None, error: None, game_id: game_id.clone() });
             }
             file.flush().map_err(|e| e.to_string())?;
             drop(file);
@@ -145,8 +147,8 @@ fn download_game(app: AppHandle, id: String, title: String, url: String) -> Resu
             Ok((path, downloaded, total))
         })();
         match outcome {
-            Ok((path, downloaded, total)) => { let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title, downloaded, total, status: "complete".into(), path: Some(path.to_string_lossy().to_string()), error: None }); }
-            Err(error) => { let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title, downloaded: 0, total: None, status: "error".into(), path: None, error: Some(error) }); }
+            Ok((path, downloaded, total)) => { let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title, downloaded, total, status: "complete".into(), path: Some(path.to_string_lossy().to_string()), error: None, game_id: game_id.clone() }); }
+            Err(error) => { let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title, downloaded: 0, total: None, status: "error".into(), path: None, error: Some(error), game_id: game_id.clone() }); }
         }
     });
     Ok(job_id)
