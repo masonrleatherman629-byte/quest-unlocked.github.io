@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, useRouter, Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
@@ -21,9 +20,9 @@ export const Route = createFileRoute("/_authed/admin_/bundles")({
 function AdminBundlesPage() {
   const { bundles, games } = Route.useLoaderData();
   const router = useRouter();
-  const create = useServerFn(createBundle);
-  const update = useServerFn(updateBundle);
-  const remove = useServerFn(deleteBundle);
+  const create = createBundle;
+  const update = updateBundle;
+  const remove = deleteBundle;
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
