@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { LogOut, MessageCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,26 @@ const NAV = [
 const LOGO_URL =
 "https://media.db.com/files/public/6afdd17d5897428569d3106f/c7fb61cef_quest-unlocked-logo.png";
 
+function hexToHsl(hex) {
+  const value = String(hex || "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(value)) return null;
+  const r = parseInt(value.slice(0, 2), 16) / 255;
+  const g = parseInt(value.slice(2, 4), 16) / 255;
+  const b = parseInt(value.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h /= 6;
+  }
+  return Math.round(h * 360) + " " + Math.round(s * 100) + "% " + Math.round(l * 100) + "%";
+}
+
 const linkClass = "rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground";
 const activeClass = { className: "text-foreground" };
 
@@ -38,6 +58,30 @@ export default function Layout({ children }) {
   const { language, t } = useSiteLanguage();
   const discordUrl = useDiscordUrl();
   const [manageOpen, setManageOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const theme = JSON.parse(localStorage.getItem("qu-site-theme") || "null");
+      const root = document.documentElement;
+      if (!theme) return;
+      const background = hexToHsl(theme.bg);
+      const card = hexToHsl(theme.panel);
+      const accent = hexToHsl(theme.accent);
+      if (background) root.style.setProperty("--background", background);
+      if (card) {
+        root.style.setProperty("--card", card);
+        root.style.setProperty("--popover", card);
+        root.style.setProperty("--secondary", card);
+        root.style.setProperty("--muted", card);
+      }
+      if (accent) {
+        root.style.setProperty("--primary", accent);
+        root.style.setProperty("--accent", accent);
+        root.style.setProperty("--ring", accent);
+        root.style.setProperty("--sidebar-primary", accent);
+      }
+    } catch {}
+  }, []);
 
   return (
     <div dir={isRtlLanguage(language) ? "rtl" : "ltr"} className="flex min-h-screen flex-col bg-background">
