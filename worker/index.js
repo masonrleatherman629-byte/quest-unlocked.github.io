@@ -154,10 +154,13 @@ export default {
         const profile = await profileResponse.json();
         if (!profile.email || profile.email_verified !== true) return json({ error: "A verified Google email is required." }, 403, headers);
         const admins = (env.ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-        const legacy = await legacyProfile(profile.email);
-        const isAdmin = admins.includes(profile.email.toLowerCase()) || (legacy?.role || "").toLowerCase() === "admin";
-        const sessionId = randomId();
         const isOwner = profile.email.toLowerCase() === (env.OWNER_EMAIL || "").trim().toLowerCase();
+        // The owner changed email after the Base44 export. If the configured
+        // owner signs in with the new address, retain the original owner profile.
+        const legacy = (await legacyProfile(profile.email)) ||
+          (isOwner ? await legacyProfile("masonrleatherman629@gmail.com") : null);
+        const isAdmin = isOwner || admins.includes(profile.email.toLowerCase()) || (legacy?.role || "").toLowerCase() === "admin";
+        const sessionId = randomId();
         const user = {
           id: profile.sub,
           email: profile.email,
