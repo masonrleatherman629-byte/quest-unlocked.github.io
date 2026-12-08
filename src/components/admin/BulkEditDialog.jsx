@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { useRouter } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -38,7 +37,7 @@ const EMPTY = {
 // One form, applied to every selected game: anything left on Keep is untouched.
 export default function BulkEditDialog({ open, onOpenChange, games = [], applyToAll = false, onSaved }) {
   const router = useRouter();
-  const bulkUpdate = useServerFn(bulkUpdateGames);
+  const bulkUpdate = bulkUpdateGames;
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
