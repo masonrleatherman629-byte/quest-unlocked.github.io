@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,7 +11,7 @@ import { DISCORD_URL } from "@/lib/links";
 // Where every "Join Discord" button goes: one link, changed in one place.
 export default function CommunityLinkCard({ discordUrl }) {
   const router = useRouter();
-  const save = useServerFn(setDiscordUrl);
+  const save = setDiscordUrl;
   const [url, setUrl] = useState(discordUrl || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
