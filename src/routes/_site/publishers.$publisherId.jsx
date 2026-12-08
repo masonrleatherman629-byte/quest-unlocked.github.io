@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_site/publishers/$publisherId")({
   loader: async ({ params }) => {
     const publisher = await getPublisher({ data: { id: params.publisherId } });
     if (!publisher) throw notFound();
-    const games = await listPublisherGames({ data: { publisher_id: publisher.id } });
+    const games = await listPublisherGames({ data: { id: publisher.id } });
     return { publisher, games: games.filter((game) => game.status !== "Archived") };
   },
   head: ({ loaderData }) => ({
@@ -41,10 +41,10 @@ function PublisherPage() {
 
       <div className="mt-6 flex flex-col gap-5 rounded-xl border border-border bg-card p-6 sm:flex-row sm:items-center">
         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
-          {publisher.logo_url ? (
+          {publisher.logo_url || games.find((game) => game.image_url)?.image_url ? (
             <Image
-              src={publisher.logo_url}
-              alt={`${publisher.name} logo`}
+              src={publisher.logo_url || games.find((game) => game.image_url)?.image_url}
+              alt={publisher.logo_url ? `${publisher.name} logo` : `${publisher.name} featured game artwork`}
               className="h-full w-full object-cover"
               fittingType="fill"
             />
