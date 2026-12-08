@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { MessageCircle, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,8 +21,8 @@ const formatDate = (value) =>
 
 export default function RequestsPanel({ requests }) {
   const router = useRouter();
-  const setStatus = useServerFn(setGameRequestStatus);
-  const remove = useServerFn(deleteGameRequest);
+  const setStatus = setGameRequestStatus;
+  const remove = deleteGameRequest;
 
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
