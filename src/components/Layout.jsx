@@ -27,8 +27,7 @@ const NAV = [
 { to: "/launcher/", label: "Launcher" },
 { to: "/extensions/", label: "Extensions" }];
 
-const LOGO_URL =
-"https://media.db.com/files/public/6afdd17d5897428569d3106f/c7fb61cef_quest-unlocked-logo.png";
+const LOGO_URL = "/quest-unlocked-logo.svg";
 
 function hexToHsl(hex) {
   const value = String(hex || "").replace("#", "");
