@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AdminOnly from "@/components/admin/AdminOnly";
@@ -17,8 +16,8 @@ export const Route = createFileRoute("/_authed/admin_/guide")({
 function AdminGuidePage() {
   const sections = Route.useLoaderData();
   const router = useRouter();
-  const save = useServerFn(saveGuideSection);
-  const remove = useServerFn(deleteGuideSection);
+  const save = saveGuideSection;
+  const remove = deleteGuideSection;
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
