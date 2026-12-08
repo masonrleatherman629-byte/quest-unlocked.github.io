@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { compressImage } from "@/lib/image-compress";
+import { apiFetch } from "@/lib/api";
 import { updateProfile } from "@/lib/server-fns";
 import { useAuth } from "@/lib/AuthContext";
 import UserAvatar from "@/components/profile/UserAvatar";
@@ -33,8 +34,11 @@ export default function ProfileForm({ user }) {
       const namedFile = new File([compressed], `${crypto.randomUUID()}-${Date.now()}.${extension}`, {
         type: compressed.type || "image/jpeg",
       });
-      const { file_url } = await db.integrations.Core.UploadPublicFile({ file: namedFile });
-      setAvatarUrl(file_url);
+      const form = new FormData();
+      form.append("file", namedFile);
+      form.append("category", "avatars");
+      const result = await apiFetch("/api/uploads", { method: "POST", body: form });
+      setAvatarUrl(result.url);
       setStatus("Picture ready — save to keep it");
     } catch (err) {
       setError(err?.message || "The picture could not be uploaded.");
