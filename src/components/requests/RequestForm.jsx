@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +13,7 @@ const KINDS = [
 ];
 
 export default function RequestForm() {
-  const submit = useServerFn(createGameRequest);
+  const submit = createGameRequest;
   const [kind, setKind] = useState("Game");
   const [form, setForm] = useState({ title: "", details: "", contact: "" });
   const [sending, setSending] = useState(false);
