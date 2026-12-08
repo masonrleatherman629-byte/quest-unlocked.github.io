@@ -360,7 +360,14 @@ export default {
     }
     try {
       if (url.pathname === "/api/health" && request.method === "GET") {
-        return json({ ok: true, service: "quest-unlocked-api" }, 200, headers);
+        let database = false;
+        try {
+          if (env.SESSIONS) {
+            await env.SESSIONS.get("health:probe");
+            database = true;
+          }
+        } catch {}
+        return json({ ok: true, database, service: "quest-unlocked-api", checked_at: new Date().toISOString() }, 200, headers);
       }
 
       if (url.pathname === "/api/auth/login" && request.method === "GET") {
