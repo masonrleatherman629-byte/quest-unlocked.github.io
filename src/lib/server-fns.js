@@ -73,8 +73,17 @@ export async function updateProfile(arg) {
 }
 export async function getMyDiscord() {
   const user = await requireUser();
+  const config = await apiFetch("/api/discord/config");
   const connected = Boolean(user.discord_username || user.discord_name);
-  return { connected, discord: connected ? { username: user.discord_username || "", global_name: user.discord_name || "", avatar: user.discord_avatar_url || "" } : null };
+  return {
+    available: Boolean(config.configured),
+    connected,
+    discord: connected ? {
+      username: user.discord_username || "",
+      name: user.discord_name || user.discord_username || "",
+      avatar_url: user.discord_avatar_url || "",
+    } : null,
+  };
 }
 
 export async function listUpdates() { return list("Update", { sort: "-created_date", limit: 100 }); }
