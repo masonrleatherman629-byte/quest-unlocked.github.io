@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Send } from "lucide-react";
 import {
   Dialog,
@@ -28,7 +27,7 @@ const when = (value) =>
 export default function RequestThreadDialog({ request, open, onOpenChange }) {
   const router = useRouter();
   const { user } = useAuth();
-  const send = useServerFn(replyToGameRequest);
+  const send = replyToGameRequest;
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
