@@ -4,9 +4,8 @@
   "version": "0.1.0",
   "identifier": "com.questunlocked.launcher",
   "build": {
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run dev -- --host 127.0.0.1",
+    "devUrl": "http://localhost:5173/launcher/",
     "frontendDist": "../public/launcher"
   },
   "app": {
