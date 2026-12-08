@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, MailPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +8,7 @@ import { inviteAdmin } from "@/lib/server-fns";
 
 // A new admin is invited by email and picks their own password from that email.
 export default function AdminInviteCard() {
-  const invite = useServerFn(inviteAdmin);
+  const invite = inviteAdmin;
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
