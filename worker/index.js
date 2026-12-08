@@ -380,13 +380,16 @@ export default {
       }
 
       if (url.pathname === "/api/uploads" && request.method === "POST") {
-        const auth = await requireUser(request, env, true);
-        if (auth.error) return auth.error;
         const form = await request.formData();
         const file = form.get("file");
         if (!(file instanceof File)) return json({ error: "Choose a file to upload." }, 400, headers);
         if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) return json({ error: "Files must be between 1 byte and 20 MB." }, 413, headers);
-        const category = safeName(String(form.get("category") || "files"));
+        const requestedCategory = String(form.get("category") || "files");
+        const allowedCategories = new Set(["avatars", "artwork", "videos", "builds", "obb"]);
+        if (!allowedCategories.has(requestedCategory)) return json({ error: "Unsupported upload category." }, 400, headers);
+        const auth = await requireUser(request, env, requestedCategory !== "avatars");
+        if (auth.error) return auth.error;
+        const category = safeName(requestedCategory);
         const filename = Date.now() + "-" + safeName(file.name);
         const path = "uploads/" + category + "/" + filename;
         const bytes = new Uint8Array(await file.arrayBuffer());
