@@ -93,9 +93,9 @@ fn scan_steam_games(app: AppHandle) -> Result<Vec<LocalGame>, String> {
         let entries = match fs::read_dir(&steamapps) { Ok(value) => value, Err(_) => continue };
         for entry in entries.flatten() {
             let path = entry.path();
-            let filename = match path.file_name().and_then(|v| v.to_str()) { Some(v) => v, None => continue };
+            let filename = match path.file_name().and_then(|v| v.to_str()).map(str::to_owned) { Some(v) => v, None => continue };
             if !filename.starts_with("appmanifest_") || !filename.ends_with(".acf") { continue; }
-            let app_id = filename.trim_start_matches("appmanifest_").trim_end_matches(".acf");
+            let app_id = filename.trim_start_matches("appmanifest_").trim_end_matches(".acf").to_string();
             if !app_id.chars().all(|c| c.is_ascii_digit()) { continue; }
             let launch_uri = format!("steam://rungameid/{}", app_id);
             if known.contains(&launch_uri) { continue; }
