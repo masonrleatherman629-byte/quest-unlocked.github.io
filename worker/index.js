@@ -100,6 +100,71 @@ async function requireUser(request, env, admin = false) {
   if (admin && !user.admin) return { error: json({ error: "Administrator permission required." }, 403) };
   return { user };
 }
+
+const ENTITY_NAMES = new Set(["Game","Bundle","Publisher","Update","Favorite","Comment","Download","GameRequest","GameVote","GuideSection","LauncherBuild","SiteConfig","StaffMessage","TeamMember","VrMod","Benchmark","BotConfig","User"]);
+const ADMIN_WRITE = new Set(["Game","Bundle","Publisher","Update","GuideSection","LauncherBuild","SiteConfig","StaffMessage","TeamMember","BotConfig"]);
+const PUBLIC_READ = new Set(["Game","Bundle","Publisher","Update","Download","GameVote","Comment","GuideSection","LauncherBuild","SiteConfig","TeamMember","VrMod","Benchmark"]);
+const OWNER_READ = new Set(["Favorite","GameRequest"]);
+const USER_WRITE = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
+const ENTITY_PREFIX = "entity:";
+function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
+async function readEntity(env, name, id) {
+  const raw = await env.SESSIONS.get(entityKey(name, id));
+  return raw ? JSON.parse(raw) : null;
+}
+async function listEntities(env, name) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await env.SESSIONS.list({ prefix: ENTITY_PREFIX + name + ":", cursor, limit: 1000 });
+    keys.push(...page.keys.map((item) => item.name));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  const rows = await Promise.all(keys.map(async (key) => {
+    const raw = await env.SESSIONS.get(key);
+    return raw ? JSON.parse(raw) : null;
+  }));
+  return rows.filter(Boolean);
+}
+function entityCanRead(name, row, user) {
+  if (PUBLIC_READ.has(name)) return true;
+  if (!user) return false;
+  if (user.admin) return true;
+  if (name === "User") return row.id === user.id;
+  if (OWNER_READ.has(name)) return row.created_by_id === user.id;
+  return false;
+}
+function entityCanCreate(name, user) {
+  if (name === "Download") return true;
+  if (!user) return false;
+  if (ADMIN_WRITE.has(name)) return Boolean(user.admin);
+  if (USER_WRITE.has(name) || name === "User") return true;
+  return false;
+}
+function entityCanChange(name, row, user) {
+  if (!user) return false;
+  if (user.admin) return true;
+  if (name === "User") return row.id === user.id;
+  return USER_WRITE.has(name) && row.created_by_id === user.id;
+}
+function entityRequired(name, data) {
+  const required = {
+    Game:["title"], Bundle:["title"], Publisher:["name"], Update:["title","body"],
+    Favorite:["game_id"], Comment:["game_id","body"], Download:["game_id"],
+    GameRequest:["title","details"], GameVote:["game_id","kind","status"],
+    TeamMember:["name"], GuideSection:["title","body"], LauncherBuild:["platform"],
+    VrMod:["title","mod_title"], Benchmark:["game_id","headset","fps_avg"],
+    StaffMessage:["body"],
+  }[name] || [];
+  return required.every((field) => data[field] !== undefined && data[field] !== null && data[field] !== "");
+}
+function matchesFilter(row, filter) {
+  return Object.entries(filter || {}).every(([key, value]) => {
+    if (Array.isArray(value)) return value.includes(row[key]);
+    return row[key] === value;
+  });
+}
+
 function storageRepo(env) {
   if (!env.GH_STORAGE_REPO || !/^[^/]+\/[^/]+$/.test(env.GH_STORAGE_REPO)) throw new Error("GH_STORAGE_REPO is not configured.");
   return env.GH_STORAGE_REPO;
@@ -179,6 +244,7 @@ export default {
           legacy_account: Boolean(legacy),
         };
         if (user.status && user.status.toLowerCase() !== "active") return json({ error: "This account is not active. Contact an administrator." }, 403, headers);
+        await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify({ ...user, created_by_id: user.id, created_date: new Date().toISOString(), updated_date: new Date().toISOString() }));
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
@@ -191,6 +257,66 @@ export default {
         const id = cookie(request, "qu_session");
         if (id) await env.SESSIONS.delete("session:" + id);
         return json({ ok: true }, 200, { ...headers, "set-cookie": clearCookie("qu_session") });
+      }
+
+
+      if (url.pathname.startsWith("/api/entities/")) {
+        const parts = url.pathname.slice("/api/entities/".length).split("/").map(decodeURIComponent);
+        const name = parts[0], id = parts[1] || "";
+        if (!ENTITY_NAMES.has(name) || parts.length > 2) return json({ error: "Unknown entity." }, 404, headers);
+        const user = await currentUser(request, env);
+        if (request.method === "GET" && !id) {
+          const filterText = url.searchParams.get("filter") || "{}";
+          let filter = {};
+          try { filter = JSON.parse(filterText); } catch { return json({ error: "Invalid filter." }, 400, headers); }
+          let rows = await listEntities(env, name);
+          rows = rows.filter((row) => entityCanRead(name, row, user) && matchesFilter(row, filter));
+          const sort = url.searchParams.get("sort") || "-created_date";
+          const descending = sort.startsWith("-");
+          const sortKey = descending ? sort.slice(1) : sort;
+          rows.sort((a,b) => {
+            const av = a[sortKey] ?? "", bv = b[sortKey] ?? "";
+            return (av < bv ? -1 : av > bv ? 1 : 0) * (descending ? -1 : 1);
+          });
+          const limit = Math.max(1, Math.min(500, Number(url.searchParams.get("limit")) || 100));
+          return json({ items: rows.slice(0, limit), count: rows.length }, 200, headers);
+        }
+        if (request.method === "GET" && id) {
+          const row = await readEntity(env, name, id);
+          if (!row || !entityCanRead(name, row, user)) return json({ error: "Record not found." }, 404, headers);
+          return json({ item: row }, 200, headers);
+        }
+        if (request.method === "POST" && !id) {
+          if (!entityCanCreate(name, user)) return json({ error: "You do not have permission to create this record." }, user ? 403 : 401, headers);
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data) || !entityRequired(name, data)) return json({ error: "Required fields are missing." }, 400, headers);
+          if (name === "User" && (!user || (data.id && data.id !== user.id))) return json({ error: "Invalid user record." }, 403, headers);
+          const now = new Date().toISOString();
+          const recordId = name === "User" ? user.id : crypto.randomUUID();
+          const row = { ...data, id: recordId, created_by_id: name === "Download" ? (user?.id || "") : user.id, created_date: now, updated_date: now };
+          if (name === "VrMod" && !user.admin) row.approved = false;
+          await env.SESSIONS.put(entityKey(name, recordId), JSON.stringify(row));
+          return json({ item: row }, 201, headers);
+        }
+        if (request.method === "PUT" && id) {
+          const existing = await readEntity(env, name, id);
+          if (!existing) return json({ error: "Record not found." }, 404, headers);
+          if (!entityCanChange(name, existing, user)) return json({ error: "You do not have permission to edit this record." }, user ? 403 : 401, headers);
+          const patch = await request.json();
+          if (!patch || typeof patch !== "object" || Array.isArray(patch)) return json({ error: "Invalid record data." }, 400, headers);
+          delete patch.id; delete patch.created_by_id; delete patch.created_date; delete patch.role; delete patch.admin; delete patch.email;
+          const row = { ...existing, ...patch, id: existing.id, created_by_id: existing.created_by_id, created_date: existing.created_date, updated_date: new Date().toISOString() };
+          await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
+          return json({ item: row }, 200, headers);
+        }
+        if (request.method === "DELETE" && id) {
+          const existing = await readEntity(env, name, id);
+          if (!existing) return json({ error: "Record not found." }, 404, headers);
+          if (!entityCanChange(name, existing, user)) return json({ error: "You do not have permission to delete this record." }, user ? 403 : 401, headers);
+          await env.SESSIONS.delete(entityKey(name, id));
+          return json({ ok: true }, 200, headers);
+        }
+        return json({ error: "Method not allowed." }, 405, headers);
       }
 
       if (url.pathname === "/api/uploads" && request.method === "POST") {
