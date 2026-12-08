@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +39,7 @@ export default function VersionsEditor({ value = [], onChange }) {
   const [url, setUrl] = useState("");
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
-  const fetchVersions = useServerFn(fetchGameVersions);
+  const fetchVersions = fetchGameVersions;
 
   const rows = value || [];
 
