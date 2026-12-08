@@ -108,7 +108,7 @@ const ADMIN_WRITE = new Set(["Game","Bundle","Publisher","Update","GuideSection"
 const PUBLIC_READ = new Set(["Game","Bundle","Publisher","Update","Download","GameVote","Comment","GuideSection","LauncherBuild","SiteConfig","TeamMember","VrMod","Benchmark"]);
 const OWNER_READ = new Set(["Favorite","GameRequest"]);
 const USER_WRITE = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
-const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest"]);
+const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
 const ENTITY_PREFIX = "entity:";
 function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
 async function readEntity(env, name, id) {
@@ -325,13 +325,20 @@ export default {
               return json({ error: "Invalid user role." }, 400, headers);
             }
           } else if (name === "GameRequest" && !user.admin) {
-            // Requesters may only add conversation messages to their own request.
+            // Requesters may only append conversation messages to their own request.
             const messages = patch.messages;
+            const previous = existing.messages || [];
             for (const key of Object.keys(patch)) if (key !== "messages") delete patch[key];
-            if (!Array.isArray(messages) || messages.length < (existing.messages || []).length) {
-              return json({ error: "Invalid request message update." }, 400, headers);
-            }
+            const preservesHistory = Array.isArray(messages) &&
+              messages.length > previous.length &&
+              previous.every((message, index) => JSON.stringify(message) === JSON.stringify(messages[index]));
+            if (!preservesHistory) return json({ error: "Request replies must be appended without changing earlier messages." }, 400, headers);
             patch.messages = messages;
+          } else if (name === "VrMod" && !user.admin) {
+            // Members may maintain their own submission, but cannot self-approve it.
+            delete patch.approved;
+            delete patch.created_by_id;
+            delete patch.id;
           } else {
             delete patch.role;
           }
