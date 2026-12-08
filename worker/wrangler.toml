@@ -7,7 +7,7 @@ binding = "SESSIONS"
 id = "46d2dec5217b437fb88d014961b571e1"
 
 [vars]
-SITE_URL = "https://quest-unlocked-github-io.questunlocked-login.workers.dev/"
+SITE_URL = "https://quest-unlocked.github.io/"
 GH_STORAGE_REPO = "masonrleatherman629-byte/quest-unlocked-storage"
 GH_STORAGE_BRANCH = "main"
 ALLOWED_ORIGINS = "https://quest-unlocked.github.io,https://quest-unlocked-github-io.questunlocked-login.workers.dev"
