@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { createFileRoute } from "@tanstack/react-router";
 import LibraryHero from "@/components/games/LibraryHero";
@@ -9,6 +9,7 @@ import GameGrid from "@/components/games/GameGrid";
 import InstallProgressCard from "@/components/quest/InstallProgressCard";
 import InviteBanner from "@/components/InviteBanner";
 import { sortGames } from "@/lib/sort-games";
+import { apiFetch } from "@/lib/api";
 
 export const Route = createFileRoute("/_site/")({
   // GitHub Pages is a static host: TanStack server functions are not
@@ -28,8 +29,29 @@ export const Route = createFileRoute("/_site/")({
 });
 
 function LibraryPage() {
-  const { games, bundles, downloads } = Route.useLoaderData();
   const { user } = useAuth();
+  const [catalogue, setCatalogue] = useState({ games: [], bundles: [], downloads: {} });
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiFetch("/api/entities/Game?sort=-created_date&limit=500"),
+      apiFetch("/api/entities/Bundle?sort=-created_date&limit=200"),
+      apiFetch("/api/entities/Download?limit=500"),
+    ]).then(([gamePage, bundlePage, downloadPage]) => {
+      if (!active) return;
+      const counts = {};
+      for (const row of downloadPage.items || []) counts[row.game_id] = (counts[row.game_id] || 0) + 1;
+      setCatalogue({
+        games: gamePage.items || [],
+        bundles: bundlePage.items || [],
+        downloads: counts,
+      });
+    }).catch((error) => {
+      console.error("Could not load the Quest Unlocked catalogue:", error);
+    });
+    return () => { active = false; };
+  }, []);
+  const { games, bundles, downloads } = catalogue;
   const [category, setCategory] = useState("All");
   const [status, setStatus] = useState("All");
   const [genres, setGenres] = useState([]);
