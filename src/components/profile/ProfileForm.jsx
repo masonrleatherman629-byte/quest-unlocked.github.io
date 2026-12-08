@@ -2,7 +2,6 @@ const db = globalThis.__B44_DB__ || { auth:{ isAuthenticated: async()=>false, me
 
 
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +13,7 @@ import { useAuth } from "@/lib/AuthContext";
 import UserAvatar from "@/components/profile/UserAvatar";
 
 export default function ProfileForm({ user }) {
-  const save = useServerFn(updateProfile);
+  const save = updateProfile;
   const { refresh } = useAuth();
   const [name, setName] = useState(user?.display_name || user?.full_name || "");
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
