@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { AuthGateError, requireSignedIn } from "@/components/auth/AuthGate";
 import Layout from "@/components/Layout";
+import { QuestProvider } from "@/lib/QuestContext";
 
 export const Route = createFileRoute("/_authed")({
   ssr: false,
@@ -13,8 +14,10 @@ export const Route = createFileRoute("/_authed")({
 // library from the manage area.
 function AuthedLayout() {
   return (
-    <Layout>
-      <Outlet />
-    </Layout>
+    <QuestProvider>
+      <Layout>
+        <Outlet />
+      </Layout>
+    </QuestProvider>
   );
 }
