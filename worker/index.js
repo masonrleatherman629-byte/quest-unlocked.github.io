@@ -106,6 +106,7 @@ const ADMIN_WRITE = new Set(["Game","Bundle","Publisher","Update","GuideSection"
 const PUBLIC_READ = new Set(["Game","Bundle","Publisher","Update","Download","GameVote","Comment","GuideSection","LauncherBuild","SiteConfig","TeamMember","VrMod","Benchmark"]);
 const OWNER_READ = new Set(["Favorite","GameRequest"]);
 const USER_WRITE = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
+const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark"]);
 const ENTITY_PREFIX = "entity:";
 function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
 async function readEntity(env, name, id) {
@@ -145,7 +146,7 @@ function entityCanChange(name, row, user) {
   if (!user) return false;
   if (user.admin) return true;
   if (name === "User") return row.id === user.id;
-  return USER_WRITE.has(name) && row.created_by_id === user.id;
+  return OWNER_EDIT.has(name) && row.created_by_id === user.id;
 }
 function entityRequired(name, data) {
   const required = {
