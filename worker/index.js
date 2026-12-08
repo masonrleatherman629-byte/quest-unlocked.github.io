@@ -774,21 +774,65 @@ export default {
         try {
           upstream = await fetch(target.toString(), {
             method: "GET",
-            headers: { range: "bytes=0-0", accept: "application/octet-stream" },
+            headers: {
+              range: "bytes=0-5",
+              accept: "application/octet-stream, */*",
+              "user-agent": "rclone/v1.72.1",
+            },
             redirect: "manual",
-            signal: AbortSignal.timeout(10000),
+            signal: AbortSignal.timeout(15000),
           });
         } catch {
           return json({ available: false, error: "Could not reach that server. Check the URL and try again." }, 502, headers);
         }
         if ([301,302,303,307,308].includes(upstream.status)) {
+          const location = upstream.headers.get("location");
           await upstream.body?.cancel();
-          return json({ available: false, error: "The metadata endpoint redirected. Enter its final HTTPS server URL." }, 400, headers);
+          if (location) {
+            let redirected;
+            try { redirected = new URL(location, target); } catch {}
+            if (redirected && redirected.protocol === "https:" && !redirected.username && !redirected.password) {
+              try {
+                upstream = await fetch(redirected.toString(), {
+                  headers: { range: "bytes=0-5", accept: "application/octet-stream, */*", "user-agent": "rclone/v1.72.1" },
+                  redirect: "manual",
+                  signal: AbortSignal.timeout(15000),
+                });
+              } catch {
+                return json({ available: false, error: "The metadata server redirected, but its destination could not be reached." }, 502, headers);
+              }
+            } else {
+              return json({ available: false, error: "The metadata server redirected to an invalid or insecure URL." }, 502, headers);
+            }
+          } else {
+            return json({ available: false, error: "The metadata server redirected without providing a destination." }, 502, headers);
+          }
         }
         const type = (upstream.headers.get("content-type") || "").toLowerCase();
-        const available = upstream.ok && (upstream.status === 206 || type.includes("7z") || type.includes("octet-stream") || type.includes("application/binary"));
-        await upstream.body?.cancel();
-        if (!available) return json({ available: false, error: upstream.status === 404 ? "This server does not expose /meta.7z." : "The server responded, but /meta.7z was not available." }, 502, headers);
+        const reader = upstream.body?.getReader();
+        let firstBytes = new Uint8Array(0);
+        if (reader) {
+          try {
+            const first = await reader.read();
+            if (first.value) firstBytes = first.value.slice(0, 6);
+          } finally {
+            await reader.cancel().catch(() => {});
+          }
+        }
+        const isSevenZip = firstBytes.length >= 6 &&
+          firstBytes[0] === 0x37 && firstBytes[1] === 0x7a && firstBytes[2] === 0xbc &&
+          firstBytes[3] === 0xaf && firstBytes[4] === 0x27 && firstBytes[5] === 0x1c;
+        if (!upstream.ok || !isSevenZip) {
+          const status = upstream.status;
+          const detail = status === 404
+            ? "This server does not expose /meta.7z at that address."
+            : status === 401 || status === 403
+              ? "The server denied access to /meta.7z. Check that the current vrSrc server configuration is being used."
+              : !upstream.ok
+                ? "The server returned HTTP " + status + " for /meta.7z."
+                : "The server answered, but the response was not a 7z metadata archive (content type: " + (type || "unknown") + ").";
+          return json({ available: false, error: detail }, 502, headers);
+        }
         return json({ available: true, metadata: "meta.7z" }, 200, headers);
       }
 
