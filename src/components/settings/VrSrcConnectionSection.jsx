@@ -1,3 +1,4 @@
+import { apiUrl } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleOff, Loader2, Server, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,12 +38,21 @@ export default function VrSrcConnectionSection() {
     setStatus("checking");
     setMessage("Checking the vrSrc metadata endpoint…");
     try {
-      const response = await fetch("/api/vrsrc/check", {
+      const response = await fetch(apiUrl("/api/vrsrc/check"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ baseUri }),
       });
-      const result = await response.json();
+      const responseText = await response.text();
+      let result;
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        const isHtml = /^\\s*<!doctype html|^\\s*<html/i.test(responseText);
+        throw new Error(isHtml
+          ? "The API returned a webpage instead of JSON. The Cloudflare Worker may still be deploying; try again in a minute."
+          : "The API returned an invalid response. Check the Cloudflare Worker deployment.");
+      }
       if (!response.ok || !result.available) throw new Error(result.error || "This server could not be reached.");
       const saved = { baseUri, password: connection.password };
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
