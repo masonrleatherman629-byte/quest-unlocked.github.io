@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import GameEditorDialog from "@/components/admin/GameEditorDialog";
@@ -20,7 +19,7 @@ export const Route = createFileRoute("/_authed/manage")({
 function ManagePage() {
   const { publishers, requests } = Route.useLoaderData();
   const router = useRouter();
-  const create = useServerFn(createGame);
+  const create = createGame;
 
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState(null);
