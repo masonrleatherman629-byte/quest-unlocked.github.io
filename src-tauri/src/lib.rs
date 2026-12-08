@@ -61,7 +61,7 @@ fn launch_local_game(app: AppHandle, id: String) -> Result<(), String> {
     let games = read_library(&app)?;
     let game = games.iter().find(|g| g.id == id).ok_or("Game not found in your library.")?;
     let executable = PathBuf::from(&game.path);
-    if !executable.is_file() { return Err("The game file no longer exists. Remove it and add it again.".into()); }
+    if !executable.is_file() && !(cfg!(target_os = "macos") && game.path.ends_with(".app") && executable.is_dir()) { return Err("The game file no longer exists. Remove it and add it again.".into()); }
     if cfg!(target_os = "macos") && game.path.ends_with(".app") { Command::new("open").arg(executable).spawn() } else { Command::new(executable).spawn() }.map(|_| ()).map_err(|e| format!("Could not launch game: {e}"))
 }
 
@@ -155,7 +155,33 @@ fn download_game(app: AppHandle, id: String, title: String, url: String) -> Resu
 }
 
 #[derive(Serialize)]
-struct DeviceInfo { os: String, cpu: String, memory_gb: f64, logical_cores: usize }
+struct DeviceInfo { os: String, cpu: String, gpu: String, memory_gb: f64, logical_cores: usize }
+
+fn detect_gpu() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(output) = Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name"]).output() {
+            let value = String::from_utf8_lossy(&output.stdout).trim().lines().collect::<Vec<_>>().join(", ");
+            if !value.is_empty() { return value; }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(output) = Command::new("system_profiler").arg("SPDisplaysDataType").output() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let names: Vec<String> = text.lines().filter_map(|line| line.trim().strip_prefix("Chipset Model:").or_else(|| line.trim().strip_prefix("Chip:")).map(|s| s.trim().to_string())).collect();
+            if !names.is_empty() { return names.join(", "); }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(output) = Command::new("sh").args(["-c", "lspci 2>/dev/null | grep -Ei 'VGA compatible controller|3D controller|Display controller' | cut -d ':' -f3- | sed 's/^ //'"]).output() {
+            let value = String::from_utf8_lossy(&output.stdout).trim().lines().collect::<Vec<_>>().join(", ");
+            if !value.is_empty() { return value; }
+        }
+    }
+    "GPU detection unavailable".into()
+}
 
 #[tauri::command]
 fn get_device_info() -> DeviceInfo {
@@ -164,6 +190,7 @@ fn get_device_info() -> DeviceInfo {
     DeviceInfo {
         os: System::long_os_version().unwrap_or_else(|| std::env::consts::OS.to_string()),
         cpu: system.cpus().first().map(|c| c.brand().to_string()).unwrap_or_else(|| "Unknown CPU".into()),
+        gpu: detect_gpu(),
         memory_gb: (system.total_memory() as f64 / 1_073_741_824.0 * 10.0).round() / 10.0,
         logical_cores: system.cpus().len(),
     }
