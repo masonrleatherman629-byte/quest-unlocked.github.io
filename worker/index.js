@@ -310,7 +310,11 @@ export default {
           // can never promote themselves, and the public API cannot set admin
           // independently of the role field.
           if (name === "User") {
-            if (!user.admin || id === user.id) delete patch.role;
+            if (!user.admin || id === user.id) {
+              delete patch.role;
+              const editable = new Set(["display_name", "avatar_url", "play_languages", "discord_username", "discord_name", "discord_avatar_url"]);
+              for (const key of Object.keys(patch)) if (!editable.has(key)) delete patch[key];
+            }
             if (patch.role !== undefined && !["admin", "user"].includes(patch.role)) {
               return json({ error: "Invalid user role." }, 400, headers);
             }
@@ -320,9 +324,9 @@ export default {
           const row = { ...existing, ...patch, id: existing.id, created_by_id: existing.created_by_id, created_date: existing.created_date, updated_date: new Date().toISOString() };
           if (name === "User" && patch.role !== undefined) row.admin = patch.role === "admin";
           await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
-          // Keep active sessions in sync when an administrator changes a
-          // member's role, so a demotion takes effect without waiting 14 days.
-          if (name === "User" && patch.role !== undefined) {
+          // Keep all active sessions in sync with profile and role changes.
+          if (name === "User") {
+            const sessionFields = ["name", "display_name", "avatar_url", "discord_username", "discord_name", "discord_avatar_url", "play_languages", "role", "admin", "status"];
             let cursor;
             do {
               const page = await env.SESSIONS.list({ prefix: "session:", cursor, limit: 1000 });
@@ -332,8 +336,9 @@ export default {
                 try {
                   const session = JSON.parse(raw);
                   if (session.id === id) {
-                    session.role = row.role;
-                    session.admin = row.admin;
+                    for (const field of sessionFields) {
+                      if (row[field] !== undefined) session[field] = row[field];
+                    }
                     await env.SESSIONS.put(key.name, JSON.stringify(session), { expirationTtl: SESSION_TTL });
                   }
                 } catch {}
