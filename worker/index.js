@@ -131,7 +131,9 @@ export default {
           id: profile.sub,
           email: profile.email,
           name: profile.name || profile.email.split("@")[0],
-          display_name: isAdmin ? (env.OWNER_DISPLAY_NAME || profile.name || profile.email.split("@")[0]) : (profile.name || ""),
+          display_name: profile.email.toLowerCase() === (env.OWNER_EMAIL || "").trim().toLowerCase()
+            ? (env.OWNER_DISPLAY_NAME || profile.name || profile.email.split("@")[0])
+            : (profile.name || ""),
           avatar_url: profile.picture || "",
           role: isAdmin ? "admin" : "user",
           admin: isAdmin,
