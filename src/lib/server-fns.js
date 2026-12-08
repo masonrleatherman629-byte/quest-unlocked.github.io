@@ -99,9 +99,11 @@ export async function lookupQuestStore() { await requireAdmin(); return { found:
 export async function lookupStoreLink() { await requireAdmin(); return { found: false, message: "Automatic store lookup is not connected in the static deployment. Enter store details manually." }; }
 
 export async function createGameRequest(arg) {
-  const user = await requireUser();
   const fields = dataOf(arg);
-  const author = await callerIdentity(null, user);
+  const user = await me().catch(() => null);
+  const author = user
+    ? await callerIdentity(null, user)
+    : { name: (fields.contact || "").trim() || "Guest", avatar_url: "" };
   return create("GameRequest", { ...fields, status: "New", requester_name: author.name, requester_avatar_url: author.avatar_url });
 }
 export async function listMyGameRequests() { await requireUser(); return list("GameRequest", { sort: "-created_date", limit: 100 }); }
@@ -157,12 +159,12 @@ export async function listGameVotes(arg) {
 }
 export async function listMyVotes(arg) {
   const user = await requireUser();
-  return (await list("GameVote", { filter: { game_id: dataOf(arg).game_id }, limit: 500 })).filter((vote) => vote.created_by_id === user.id);
+  return list("GameVote", { filter: { game_id: dataOf(arg).game_id, created_by_id: user.id }, limit: 100 });
 }
 export async function castGameVote(arg) {
-  await requireUser();
+  const user = await requireUser();
   const fields = dataOf(arg);
-  const existing = (await list("GameVote", { filter: { game_id: fields.game_id, kind: fields.kind }, limit: 500 }))
+  const existing = (await list("GameVote", { filter: { game_id: fields.game_id, kind: fields.kind, created_by_id: user.id }, limit: 100 }))
     .find((vote) => vote.kind === fields.kind);
   if (existing?.status === fields.status) { await remove("GameVote", existing.id); return { status: null }; }
   if (existing) await update("GameVote", existing.id, { status: fields.status });
