@@ -20,15 +20,15 @@ function PublishersPage() {
   const { publishers, games } = Route.useLoaderData();
 
   // Counts include builds that only carry the studio name as their developer.
-  const counts = publishers.reduce((totals, publisher) => {
+  const publisherData = publishers.map((publisher) => {
     const key = (publisher.name || "").trim().toLowerCase();
-    totals[publisher.id] = games.filter(
+    const matchingGames = games.filter(
       (game) =>
         game.publisher_id === publisher.id ||
         (key && (game.developer || "").trim().toLowerCase() === key)
-    ).length;
-    return totals;
-  }, {});
+    );
+    return { publisher, matchingGames };
+  });
 
   return (
     <section className="mx-auto w-full max-w-6xl px-5 py-10">
@@ -45,8 +45,13 @@ function PublishersPage() {
 
       {publishers.length ? (
         <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {publishers.map((publisher) => (
-            <PublisherCard key={publisher.id} publisher={publisher} gameCount={counts[publisher.id] || 0} />
+          {publisherData.map(({ publisher, matchingGames }) => (
+            <PublisherCard
+              key={publisher.id}
+              publisher={publisher}
+              gameCount={matchingGames.length}
+              fallbackImageUrl={matchingGames.find((game) => game.image_url)?.image_url}
+            />
           ))}
         </div>
       ) : (
