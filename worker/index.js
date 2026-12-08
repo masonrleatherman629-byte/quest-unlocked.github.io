@@ -305,9 +305,42 @@ export default {
           if (!entityCanChange(name, existing, user)) return json({ error: "You do not have permission to edit this record." }, user ? 403 : 401, headers);
           const patch = await request.json();
           if (!patch || typeof patch !== "object" || Array.isArray(patch)) return json({ error: "Invalid record data." }, 400, headers);
-          delete patch.id; delete patch.created_by_id; delete patch.created_date; delete patch.role; delete patch.admin; delete patch.email;
+          delete patch.id; delete patch.created_by_id; delete patch.created_date; delete patch.admin; delete patch.email;
+          // Only an administrator may change another member's role. Members
+          // can never promote themselves, and the public API cannot set admin
+          // independently of the role field.
+          if (name === "User") {
+            if (!user.admin || id === user.id) delete patch.role;
+            if (patch.role !== undefined && !["admin", "user"].includes(patch.role)) {
+              return json({ error: "Invalid user role." }, 400, headers);
+            }
+          } else {
+            delete patch.role;
+          }
           const row = { ...existing, ...patch, id: existing.id, created_by_id: existing.created_by_id, created_date: existing.created_date, updated_date: new Date().toISOString() };
+          if (name === "User" && patch.role !== undefined) row.admin = patch.role === "admin";
           await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
+          // Keep active sessions in sync when an administrator changes a
+          // member's role, so a demotion takes effect without waiting 14 days.
+          if (name === "User" && patch.role !== undefined) {
+            let cursor;
+            do {
+              const page = await env.SESSIONS.list({ prefix: "session:", cursor, limit: 1000 });
+              for (const key of page.keys) {
+                const raw = await env.SESSIONS.get(key.name);
+                if (!raw) continue;
+                try {
+                  const session = JSON.parse(raw);
+                  if (session.id === id) {
+                    session.role = row.role;
+                    session.admin = row.admin;
+                    await env.SESSIONS.put(key.name, JSON.stringify(session), { expirationTtl: SESSION_TTL });
+                  }
+                } catch {}
+              }
+              cursor = page.list_complete ? undefined : page.cursor;
+            } while (cursor);
+          }
           return json({ item: row }, 200, headers);
         }
         if (request.method === "DELETE" && id) {
