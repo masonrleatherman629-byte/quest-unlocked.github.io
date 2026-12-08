@@ -101,12 +101,13 @@ export async function syncVrSrcCatalog(onProgress = () => {}) {
   for (const entry of entries) {
     const file = entry.file;
     if (!file) continue;
-    const pathname = [entry.path || "", file.name || ""].join("/").replace(/\\/g, "/").replace(/^\\/+/, "");
+    let pathname = [entry.path || "", file.name || ""].join("/").split(String.fromCharCode(92)).join("/");
+    while (pathname.startsWith("/")) pathname = pathname.slice(1);
     files.set(pathname.toLowerCase(), file);
   }
-  const listEntry = [...files.entries()].find(([path]) => /amelist\\.txt$/i.test(path));
+  const listEntry = [...files.entries()].find(([path]) => path.toLowerCase().endsWith("amelist.txt"));
   if (!listEntry) throw new Error("The vrSrc archive did not contain a game list.");
-  const rows = (await listEntry[1].text()).split(/\\r?\\n/).filter(Boolean);
+  const rows = (await listEntry[1].text()).split("\n").map((line) => line.trim()).filter(Boolean);
   if (rows.length < 2) throw new Error("The vrSrc game list was empty.");
   const columns = rows[0].split(";").map((v) => v.trim().toLowerCase());
   const index = (name) => columns.indexOf(name.toLowerCase());
