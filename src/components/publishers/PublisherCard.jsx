@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { Image } from "@/components/ui/image";
 
-export default function PublisherCard({ publisher, gameCount }) {
+export default function PublisherCard({ publisher, gameCount, fallbackImageUrl }) {
   const initials = (publisher.name || "?").slice(0, 2).toUpperCase();
 
   return (
@@ -13,10 +13,10 @@ export default function PublisherCard({ publisher, gameCount }) {
     >
       <div className="flex items-center gap-4">
         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
-          {publisher.logo_url ? (
+          {publisher.logo_url || fallbackImageUrl ? (
             <Image
-              src={publisher.logo_url}
-              alt={`${publisher.name} logo`}
+              src={publisher.logo_url || fallbackImageUrl}
+              alt={publisher.logo_url ? `${publisher.name} logo` : `${publisher.name} featured game artwork`}
               className="h-full w-full object-cover"
               fittingType="fill"
             />
