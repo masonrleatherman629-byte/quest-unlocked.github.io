@@ -792,6 +792,17 @@ export default {
         return json({ available: true, metadata: "meta.7z" }, 200, headers);
       }
 
+      if (url.pathname === "/api/vrsrc/archive-worker" && request.method === "GET") {
+        const asset = await fetch("https://cdn.jsdelivr.net/npm/libarchive.js@2.0.2/dist/worker-bundle.js");
+        if (!asset.ok) return new Response("Archive worker unavailable.", { status: 502, headers });
+        return new Response(asset.body, { headers: { ...headers, "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=86400" } });
+      }
+      if (url.pathname === "/api/vrsrc/libarchive.wasm" && request.method === "GET") {
+        const asset = await fetch("https://cdn.jsdelivr.net/npm/libarchive.js@2.0.2/dist/libarchive.wasm");
+        if (!asset.ok) return new Response("Archive runtime unavailable.", { status: 502, headers });
+        return new Response(asset.body, { headers: { ...headers, "content-type": "application/wasm", "cache-control": "public, max-age=86400" } });
+      }
+
       if (url.pathname === "/api/vrsrc/proxy" && request.method === "GET") {
         const base = url.searchParams.get("baseUri") || "";
         const file = url.searchParams.get("file") || "";
