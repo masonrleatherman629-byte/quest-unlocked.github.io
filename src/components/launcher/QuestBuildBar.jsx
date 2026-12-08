@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LauncherBuildDialog from "@/components/admin/LauncherBuildDialog";
@@ -10,7 +9,7 @@ import { useAuth } from "@/lib/AuthContext";
 export default function QuestBuildBar({ build }) {
   const { user } = useAuth();
   const router = useRouter();
-  const save = useServerFn(saveLauncherBuild);
+  const save = saveLauncherBuild;
   const [open, setOpen] = useState(false);
   const isAdmin = user?.role === "admin";
 
