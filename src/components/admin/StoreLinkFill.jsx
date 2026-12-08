@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Link2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +23,7 @@ const FIELDS = [
 ];
 
 export default function StoreLinkFill({ onFill }) {
-  const lookup = useServerFn(lookupStoreLink);
+  const lookup = lookupStoreLink;
   const [url, setUrl] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
