@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { ListChecks, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,9 +29,9 @@ export const Route = createFileRoute("/_authed/admin")({
 function AdminPage() {
   const { games, publishers, config } = Route.useLoaderData();
   const router = useRouter();
-  const create = useServerFn(createGame);
-  const update = useServerFn(updateGame);
-  const remove = useServerFn(deleteGame);
+  const create = createGame;
+  const update = updateGame;
+  const remove = deleteGame;
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
