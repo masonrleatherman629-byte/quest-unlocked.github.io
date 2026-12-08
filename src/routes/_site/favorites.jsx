@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Heart, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import GameGrid from "@/components/games/GameGrid";
@@ -20,8 +19,8 @@ export const Route = createFileRoute("/_site/favorites")({
 
 function FavoritesPage() {
   const { isAuthenticated, isLoadingAuth, navigateToLogin } = useAuth();
-  const loadFavorites = useServerFn(listFavorites);
-  const loadGames = useServerFn(listGames);
+  const loadFavorites = listFavorites;
+  const loadGames = listGames;
   const [games, setGames] = useState(null);
 
   useEffect(() => {
