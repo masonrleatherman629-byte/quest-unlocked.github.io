@@ -6,6 +6,7 @@ import { Image } from "@/components/ui/image";
 import UserAvatar from "@/components/profile/UserAvatar";
 import MoreMenu from "@/components/MoreMenu";
 import ManageChooser from "@/components/ManageChooser";
+import InstallProgressCard from "@/components/quest/InstallProgressCard";
 import { useAuth } from "@/lib/AuthContext";
 import { displayName } from "@/lib/identity";
 import useSiteLanguage from "@/hooks/use-site-language";
@@ -117,7 +118,10 @@ export default function Layout({ children }) {
         </div>
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <InstallProgressCard />
+        {children}
+      </main>
 
       <ManageChooser open={manageOpen} onOpenChange={setManageOpen} user={user} />
 
