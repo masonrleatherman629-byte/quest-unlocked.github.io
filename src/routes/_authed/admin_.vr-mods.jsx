@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,10 +19,10 @@ export const Route = createFileRoute("/_authed/admin_/vr-mods")({
 function AdminVrModsPage() {
   const mods = Route.useLoaderData();
   const router = useRouter();
-  const create = useServerFn(createVrMod);
-  const update = useServerFn(updateVrMod);
-  const remove = useServerFn(deleteVrMod);
-  const approve = useServerFn(approveVrMod);
+  const create = createVrMod;
+  const update = updateVrMod;
+  const remove = deleteVrMod;
+  const approve = approveVrMod;
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
