@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, MessageSquare, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,8 +14,8 @@ const formatDate = (value) =>
 export default function CommentSection({ gameId, gameTitle, comments }) {
   const { user, isAuthenticated, isLoadingAuth, navigateToLogin } = useAuth();
   const router = useRouter();
-  const post = useServerFn(createComment);
-  const remove = useServerFn(deleteComment);
+  const post = createComment;
+  const remove = deleteComment;
 
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
