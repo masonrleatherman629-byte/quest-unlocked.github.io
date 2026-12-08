@@ -110,7 +110,7 @@ async function qsdbDetails(slug, origin) {
     players: single && multi ? "Both" : multi ? "Multiplayer" : single ? "Single player" : "",
     image_url: qsdbImage(images[0] || "", origin),
     screenshots: [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url, origin)).slice(0, 8).length
-      ? [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url)).slice(0, 8)
+      ? [...shots.entries()].sort((a,b) => a[0]-b[0]).map(([,v]) => qsdbImage(v.url, origin)).slice(0, 8)
       : images.slice(1, 7).map((image) => qsdbImage(image, origin)),
     video_urls: trailer ? [trailer] : []
   };
