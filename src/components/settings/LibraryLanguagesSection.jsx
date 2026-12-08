@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +13,7 @@ import useSiteLanguage from "@/hooks/use-site-language";
 export default function LibraryLanguagesSection({ languages }) {
   const { user } = useAuth();
   const router = useRouter();
-  const rename = useServerFn(renameGameLanguage);
+  const rename = renameGameLanguage;
   const { t } = useSiteLanguage();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
