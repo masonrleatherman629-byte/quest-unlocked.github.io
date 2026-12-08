@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf, process::Command, time::{SystemTime, UNIX_EPOCH}};
+use std::{fs, io::{Read, Write}, net::IpAddr, path::PathBuf, process::Command, time::{SystemTime, UNIX_EPOCH}};
 use sysinfo::System;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Clone, Serialize, Deserialize)]
 struct LocalGame {
@@ -65,6 +65,93 @@ fn launch_local_game(app: AppHandle, id: String) -> Result<(), String> {
     if cfg!(target_os = "macos") && game.path.ends_with(".app") { Command::new("open").arg(executable).spawn() } else { Command::new(executable).spawn() }.map(|_| ()).map_err(|e| format!("Could not launch game: {e}"))
 }
 
+
+fn safe_download_url(raw: &str) -> Result<url::Url, String> {
+    let parsed = url::Url::parse(raw).map_err(|_| "Invalid download URL.".to_string())?;
+    if parsed.scheme() != "https" || parsed.username() != "" || parsed.password().is_some() || parsed.port().map(|p| p != 443).unwrap_or(false) {
+        return Err("Downloads must use a public HTTPS address.".into());
+    }
+    let host = parsed.host_str().ok_or("Download URL has no hostname.")?.to_lowercase();
+    if host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") || host.ends_with(".internal") {
+        return Err("Private network download addresses are blocked.".into());
+    }
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        let blocked = match ip {
+            IpAddr::V4(v) => v.is_private() || v.is_loopback() || v.is_link_local() || v.is_unspecified() || v.is_broadcast() || v.is_multicast(),
+            IpAddr::V6(v) => !(v.is_global()),
+        };
+        if blocked { return Err("Private network download addresses are blocked.".into()); }
+    }
+    Ok(parsed)
+}
+
+#[derive(Clone, Serialize)]
+struct DownloadProgress {
+    id: String,
+    title: String,
+    downloaded: u64,
+    total: Option<u64>,
+    status: String,
+    path: Option<String>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn download_game(app: AppHandle, id: String, title: String, url: String) -> Result<String, String> {
+    safe_download_url(&url)?;
+    let job_id = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis().to_string();
+    let app_handle = app.clone();
+    let job = job_id.clone();
+    std::thread::spawn(move || {
+        let outcome = (|| -> Result<(PathBuf, u64, Option<u64>), String> {
+            let initial = safe_download_url(&url)?;
+            let client = reqwest::blocking::Client::builder()
+                .timeout(std::time::Duration::from_secs(60 * 60))
+                .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                    if attempt.previous().len() >= 5 { return attempt.error("Too many redirects"); }
+                    match safe_download_url(attempt.url().as_str()) {
+                        Ok(_) => attempt.follow(),
+                        Err(_) => attempt.stop(),
+                    }
+                }))
+                .build().map_err(|e| e.to_string())?;
+            let mut response = client.get(initial).send().map_err(|e| format!("Download request failed: {e}"))?;
+            if !response.status().is_success() { return Err(format!("Download server returned HTTP {}.", response.status())); }
+            let total = response.content_length();
+            const MAX_DOWNLOAD: u64 = 20 * 1024 * 1024 * 1024;
+            if total.map(|n| n > MAX_DOWNLOAD).unwrap_or(false) { return Err("This download exceeds the 20 GB safety limit.".into()); }
+            let mut folder = app_handle.path().download_dir().unwrap_or(app_handle.path().app_data_dir().map_err(|e| e.to_string())?);
+            folder.push("Quest Unlocked");
+            fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+            let clean: String = title.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+            let ext = url::Url::parse(&url).ok().and_then(|u| PathBuf::from(u.path()).extension().and_then(|e| e.to_str()).map(|s| s.to_string())).filter(|e| e.len() <= 8).unwrap_or_else(|| "download".into());
+            let filename = format!("{}_{}.{}", if clean.is_empty() { "game" } else { &clean }, job, ext);
+            let path = folder.join(filename);
+            let temp = path.with_extension("partial");
+            let mut file = fs::File::create(&temp).map_err(|e| e.to_string())?;
+            let mut downloaded = 0u64;
+            let mut buffer = [0u8; 1024 * 256];
+            loop {
+                let count = response.read(&mut buffer).map_err(|e| e.to_string())?;
+                if count == 0 { break; }
+                downloaded += count as u64;
+                if downloaded > MAX_DOWNLOAD { let _ = fs::remove_file(&temp); return Err("Download exceeded the 20 GB safety limit.".into()); }
+                file.write_all(&buffer[..count]).map_err(|e| e.to_string())?;
+                let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title: title.clone(), downloaded, total, status: "downloading".into(), path: None, error: None });
+            }
+            file.flush().map_err(|e| e.to_string())?;
+            drop(file);
+            fs::rename(&temp, &path).map_err(|e| e.to_string())?;
+            Ok((path, downloaded, total))
+        })();
+        match outcome {
+            Ok((path, downloaded, total)) => { let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title, downloaded, total, status: "complete".into(), path: Some(path.to_string_lossy().to_string()), error: None }); }
+            Err(error) => { let _ = app_handle.emit("download-progress", DownloadProgress { id: job.clone(), title, downloaded: 0, total: None, status: "error".into(), path: None, error: Some(error) }); }
+        }
+    });
+    Ok(job_id)
+}
+
 #[derive(Serialize)]
 struct DeviceInfo { os: String, cpu: String, memory_gb: f64, logical_cores: usize }
 
@@ -84,7 +171,7 @@ fn get_device_info() -> DeviceInfo {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![list_local_games, add_local_game, remove_local_game, launch_local_game, get_device_info])
+        .invoke_handler(tauri::generate_handler![list_local_games, add_local_game, remove_local_game, launch_local_game, download_game, get_device_info])
         .run(tauri::generate_context!())
         .expect("error while running Quest Unlocked Launcher");
 }
