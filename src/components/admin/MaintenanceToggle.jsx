@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,7 @@ import { setMaintenance } from "@/lib/site-config-fns";
 // The switch that takes the public site down, kept with the rest of Manage.
 export default function MaintenanceToggle({ config }) {
   const router = useRouter();
-  const save = useServerFn(setMaintenance);
+  const save = setMaintenance;
   const [enabled, setEnabled] = useState(config.maintenance);
   const [message, setMessage] = useState(config.message);
   const [saving, setSaving] = useState(false);
