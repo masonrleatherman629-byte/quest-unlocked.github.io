@@ -38,6 +38,8 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev
       - name: Install frontend dependencies
         run: npm install --legacy-peer-deps
+      - name: Validate launcher JavaScript
+        run: node --input-type=commonjs -e "const fs=require('fs'); const html=fs.readFileSync('public/launcher/index.html','utf8'); const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]; if(!scripts.length) throw new Error('No inline launcher script found'); for(const match of scripts) new Function(match[1]); console.log('Launcher JavaScript syntax is valid');"
       - name: Generate app icons
         run: npx tauri icon src-tauri/icons/icon.svg --output src-tauri/icons
       - name: Build desktop launcher
