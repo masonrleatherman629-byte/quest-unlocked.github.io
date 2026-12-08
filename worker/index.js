@@ -319,7 +319,8 @@ export default {
         session.discord_name = user.discord_name;
         session.discord_avatar_url = user.discord_avatar_url;
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(session), { expirationTtl: SESSION_TTL });
-        return new Response(null, { status: 302, headers: { location: (env.SITE_URL || url.origin).replace(/\\/$/, "") + "/profile", "set-cookie": clearCookie("qu_discord_state"), "cache-control": "no-store" } });
+        const siteBase = env.SITE_URL || url.origin;
+        return new Response(null, { status: 302, headers: { location: (siteBase.endsWith("/") ? siteBase.slice(0, -1) : siteBase) + "/profile", "set-cookie": clearCookie("qu_discord_state"), "cache-control": "no-store" } });
       }
 
       if (url.pathname === "/api/discord/disconnect" && request.method === "POST") {
@@ -473,8 +474,9 @@ export default {
         const target = url.searchParams.get("url") || "";
         let parsed;
         try { parsed = new URL(target); } catch { return new Response("Bad url", { status: 400, headers }); }
-        const allowedHosts = [/(^|\\.)queststoredb\\.com$/, /(^|\\.)fbcdn\\.net$/, /(^|\\.)oculuscdn\\.com$/, /(^|\\.)meta\\.com$/];
-        if (parsed.protocol !== "https:" || !allowedHosts.some((rule) => rule.test(parsed.hostname))) {
+        const allowedHosts = ["queststoredb.com", "fbcdn.net", "oculuscdn.com", "meta.com"];
+        const host = parsed.hostname.toLowerCase();
+        if (parsed.protocol !== "https:" || !allowedHosts.some((domain) => host === domain || host.endsWith("." + domain))) {
           return new Response("Not allowed", { status: 400, headers });
         }
         const upstream = await fetch(parsed.toString(), {
