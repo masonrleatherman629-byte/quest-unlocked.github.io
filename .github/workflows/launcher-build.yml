@@ -9,6 +9,10 @@ on:
       - "package.json"
       - ".github/workflows/launcher-build.yml"
 
+concurrency:
+  group: launcher-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
