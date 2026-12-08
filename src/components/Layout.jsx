@@ -24,7 +24,8 @@ const NAV = [
 { to: "/requests", key: "nav_requests" },
 { to: "/connect", key: "nav_connect" },
 { to: "/status/", label: "Status" },
-{ to: "/launcher/", label: "Launcher" }];
+{ to: "/launcher/", label: "Launcher" },
+{ to: "/extensions/", label: "Extensions" }];
 
 const LOGO_URL =
 "https://media.db.com/files/public/6afdd17d5897428569d3106f/c7fb61cef_quest-unlocked-logo.png";
