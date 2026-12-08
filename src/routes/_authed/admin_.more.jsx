@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { ChevronRight, Rocket, Users, UsersRound } from "lucide-react";
 import AdminOnly from "@/components/admin/AdminOnly";
 import AdminTabs from "@/components/admin/AdminTabs";
@@ -6,6 +7,7 @@ import DiscordBotPanel from "@/components/admin/DiscordBotPanel";
 import CommunityLinkCard from "@/components/admin/CommunityLinkCard";
 import { getBotConfig } from "@/lib/bot-config-fns";
 import { getSiteConfig } from "@/lib/site-config-fns";
+import { migrateLegacyDatabase } from "@/lib/server-fns";
 
 // The quieter admin screens and the Discord settings live here, off the main tabs.
 const SECTIONS = [
@@ -40,6 +42,15 @@ export const Route = createFileRoute("/_authed/admin_/more")({
 
 function AdminMorePage() {
   const { botConfig, config } = Route.useLoaderData();
+  const [migration, setMigration] = useState(null);
+  const [migrating, setMigrating] = useState(false);
+  const runMigration = async () => {
+    if (!window.confirm("Import the original Quest Unlocked database records? Existing records with matching IDs will be kept.")) return;
+    setMigrating(true); setMigration(null);
+    try { setMigration(await migrateLegacyDatabase()); }
+    catch (error) { setMigration({ error: error.message || "Migration failed." }); }
+    finally { setMigrating(false); }
+  };
 
   return (
     <AdminOnly>
@@ -68,6 +79,13 @@ function AdminMorePage() {
             </Link>
           ))}
         </div>
+
+        <section className="mt-6 rounded-xl border border-border bg-card p-4">
+          <h2 className="font-heading text-base font-semibold text-foreground">Restore original database</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Import the original games, publishers, updates, comments, downloads and site settings. Existing matching records are left untouched.</p>
+          <button type="button" onClick={runMigration} disabled={migrating} className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{migrating ? "Importing database…" : "Restore original database"}</button>
+          {migration && <pre className="mt-3 max-h-64 overflow-auto rounded-lg bg-secondary p-3 text-xs text-foreground">{JSON.stringify(migration, null, 2)}</pre>}
+        </section>
 
         <DiscordBotPanel config={botConfig} />
 
