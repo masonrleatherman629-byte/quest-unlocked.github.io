@@ -5,6 +5,7 @@ export default function LibraryHero({ count }) {
 
   return (
     <section className="relative overflow-hidden border-b border-border/70">
+      <div className="mx-auto w-full max-w-6xl px-5 pt-6"><img src="/quest-unlocked-banner.svg" alt="Quest Unlocked" className="block w-full rounded-xl border border-border/60 shadow-lg" /></div>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
