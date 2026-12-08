@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Languages, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { savePlayLanguages } from "@/lib/server-fns";
@@ -11,7 +10,7 @@ import { cn } from "@/lib/utils";
 // Language filter can show only those builds.
 export default function MyLanguagesSection({ languages }) {
   const { user, isAuthenticated, isLoadingAuth, refresh } = useAuth();
-  const save = useServerFn(savePlayLanguages);
+  const save = savePlayLanguages;
   const { t } = useSiteLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
