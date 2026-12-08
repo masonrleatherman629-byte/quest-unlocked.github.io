@@ -775,9 +775,8 @@ export default {
           upstream = await fetch(target.toString(), {
             method: "GET",
             headers: {
-              range: "bytes=0-5",
               accept: "application/octet-stream, */*",
-              "user-agent": "rclone/v1.72.1",
+              "user-agent": "rclone/v1.66.0",
             },
             redirect: "manual",
             signal: AbortSignal.timeout(15000),
@@ -794,7 +793,7 @@ export default {
             if (redirected && redirected.protocol === "https:" && !redirected.username && !redirected.password) {
               try {
                 upstream = await fetch(redirected.toString(), {
-                  headers: { range: "bytes=0-5", accept: "application/octet-stream, */*", "user-agent": "rclone/v1.72.1" },
+                  headers: { accept: "application/octet-stream, */*", "user-agent": "rclone/v1.66.0" },
                   redirect: "manual",
                   signal: AbortSignal.timeout(15000),
                 });
