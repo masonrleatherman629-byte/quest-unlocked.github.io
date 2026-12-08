@@ -228,27 +228,35 @@ export default {
         // owner signs in with the new address, retain the original owner profile.
         const legacy = (await legacyProfile(profile.email)) ||
           (isOwner ? await legacyProfile("masonrleatherman629@gmail.com") : null);
-        const isAdmin = isOwner || admins.includes(profile.email.toLowerCase()) || (legacy?.role || "").toLowerCase() === "admin";
+        const existingUser = await readEntity(env, "User", profile.sub);
+        const isAdmin = isOwner || admins.includes(profile.email.toLowerCase()) ||
+          (legacy?.role || "").toLowerCase() === "admin" || existingUser?.role === "admin";
         const sessionId = randomId();
         const user = {
           id: profile.sub,
           email: profile.email,
-          name: legacy?.full_name || profile.name || profile.email.split("@")[0],
-          display_name: isOwner
+          name: existingUser?.name || legacy?.full_name || profile.name || profile.email.split("@")[0],
+          display_name: existingUser?.display_name || (isOwner
             ? (env.OWNER_DISPLAY_NAME || legacy?.display_name || profile.name || profile.email.split("@")[0])
-            : (legacy?.display_name || profile.name || ""),
-          avatar_url: legacy?.avatar_url || profile.picture || "",
+            : (legacy?.display_name || profile.name || "")),
+          avatar_url: existingUser?.avatar_url || legacy?.avatar_url || profile.picture || "",
           role: isAdmin ? "admin" : "user",
           admin: isAdmin,
-          status: legacy?.status || "active",
-          discord_username: legacy?.discord_username || "",
-          discord_name: legacy?.discord_name || "",
-          discord_avatar_url: legacy?.discord_avatar_url || "",
-          play_languages: legacy?.play_languages ? legacy.play_languages.split(",").map((v) => v.trim()).filter(Boolean) : [],
-          legacy_account: Boolean(legacy),
+          status: existingUser?.status || legacy?.status || "active",
+          discord_username: existingUser?.discord_username || legacy?.discord_username || "",
+          discord_name: existingUser?.discord_name || legacy?.discord_name || "",
+          discord_avatar_url: existingUser?.discord_avatar_url || legacy?.discord_avatar_url || "",
+          play_languages: existingUser?.play_languages || (legacy?.play_languages ? legacy.play_languages.split(",").map((v) => v.trim()).filter(Boolean) : []),
+          legacy_account: Boolean(existingUser?.legacy_account || legacy),
         };
         if (user.status && user.status.toLowerCase() !== "active") return json({ error: "This account is not active. Contact an administrator." }, 403, headers);
-        await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify({ ...user, created_by_id: user.id, created_date: new Date().toISOString(), updated_date: new Date().toISOString() }));
+        const now = new Date().toISOString();
+        await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify({
+          ...user,
+          created_by_id: user.id,
+          created_date: existingUser?.created_date || now,
+          updated_date: now,
+        }));
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
