@@ -159,7 +159,7 @@ export async function deleteComment(arg) { await requireUser(); return remove("C
 
 export async function listPublishers() { return list("Publisher", { sort: "name", limit: 300 }); }
 export async function getPublisher(arg) { return get("Publisher", unwrapId(arg)); }
-export async function listPublisherGames(arg) { return list("Game", { filter: { publisher_id: dataOf(arg).id }, sort: "-created_date", limit: 500 }); }
+export async function listPublisherGames(arg) { const fields = dataOf(arg); return list("Game", { filter: { publisher_id: fields.publisher_id || fields.id }, sort: "-created_date", limit: 500 }); }
 export async function createPublisher(arg) { await requireAdmin(); return create("Publisher", dataOf(arg)); }
 export async function updatePublisher(arg) { await requireAdmin(); const { id, ...fields } = dataOf(arg); return update("Publisher", id, fields); }
 export async function deletePublisher(arg) {
