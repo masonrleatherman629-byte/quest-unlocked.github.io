@@ -27,6 +27,7 @@ import {
   uploadGameArtwork,
   uploadGameScreenshots,
   uploadGameVideo,
+  uploadGameBuild,
 } from "@/lib/game-artwork";
 import GenrePicker from "@/components/admin/GenrePicker";
 import MirrorLinksEditor from "@/components/admin/MirrorLinksEditor";
@@ -87,6 +88,7 @@ export default function GameEditorDialog({
   const [artworkStatus, setArtworkStatus] = useState("");
   const [shotStatus, setShotStatus] = useState("");
   const [trailerStatus, setTrailerStatus] = useState("");
+  const [buildStatus, setBuildStatus] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -113,6 +115,7 @@ export default function GameEditorDialog({
     setArtworkStatus("");
     setShotStatus("");
     setTrailerStatus("");
+    setBuildStatus("");
     setError("");
   }, [open, game]);
 
@@ -146,6 +149,23 @@ export default function GameEditorDialog({
     } catch (err) {
       setError(err?.message || "The screenshots could not be uploaded.");
       setShotStatus("Failed");
+    } finally {
+      event.target.value = "";
+    }
+  };
+
+  const handleBuildFile = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setBuildStatus("Uploading");
+    setError("");
+    try {
+      const uploaded = await uploadGameBuild(file, setBuildStatus);
+      setForm((current) => ({ ...current, ...uploaded, status: "Ready", upload_status: "Uploaded" }));
+      setBuildStatus("Done");
+    } catch (err) {
+      setError(err?.message || "The game build could not be uploaded.");
+      setBuildStatus("Failed");
     } finally {
       event.target.value = "";
     }
@@ -539,9 +559,29 @@ export default function GameEditorDialog({
             <div>
               <Label>Build download</Label>
               <p className="mt-1 text-xs text-muted-foreground">
-                Builds are shared by link now — paste a file-sharing link (Gofile, Pixeldrain, etc.) or a direct
-                URL, and add extra mirrors below.
+                Upload an APK or ZIP build directly, or paste a hosted download link. Uploaded files are attached
+                to this game automatically.
               </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild type="button" variant="outline" size="sm" disabled={buildStatus === "Uploading"}>
+                <label className="cursor-pointer">
+                  <Upload className="mr-2 h-4 w-4" />
+                  {buildStatus === "Uploading" ? "Uploading build…" : form.download_url ? "Replace uploaded build" : "Upload game file"}
+                  <input
+                    type="file"
+                    accept=".apk,.zip,.obb,application/zip,application/vnd.android.package-archive,application/octet-stream"
+                    className="hidden"
+                    onChange={handleBuildFile}
+                    disabled={buildStatus === "Uploading"}
+                  />
+                </label>
+              </Button>
+              {buildStatus && (
+                <span className={cn("font-mono text-[10px] uppercase tracking-[0.14em]", buildStatus === "Failed" ? "text-destructive" : "text-primary")}>
+                  {buildStatus === "Done" ? "Build uploaded" : buildStatus === "Uploading" ? "Uploading…" : buildStatus}
+                </span>
+              )}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
