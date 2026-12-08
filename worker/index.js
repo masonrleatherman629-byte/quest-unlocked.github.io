@@ -122,8 +122,20 @@ export default {
         const profile = await profileResponse.json();
         if (!profile.email || profile.email_verified !== true) return json({ error: "A verified Google email is required." }, 403, headers);
         const admins = (env.ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+        const isAdmin = admins.includes(profile.email.toLowerCase());
         const sessionId = randomId();
-        const user = { id: profile.sub, email: profile.email, name: profile.name || profile.email.split("@")[0], avatar_url: profile.picture || "", admin: admins.includes(profile.email.toLowerCase()) };
+        // The original Base44 app used role="admin". Keep that field in the
+        // session as well as the boolean used by the Worker API, so the
+        // restored admin dashboard and staff features recognize the owner.
+        const user = {
+          id: profile.sub,
+          email: profile.email,
+          name: profile.name || profile.email.split("@")[0],
+          display_name: isAdmin ? (env.OWNER_DISPLAY_NAME || profile.name || profile.email.split("@")[0]) : (profile.name || ""),
+          avatar_url: profile.picture || "",
+          role: isAdmin ? "admin" : "user",
+          admin: isAdmin,
+        };
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
