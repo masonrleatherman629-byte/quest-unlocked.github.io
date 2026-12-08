@@ -2,7 +2,6 @@ const db = globalThis.__B44_DB__ || { auth:{ isAuthenticated: async()=>false, me
 
 
 import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +15,7 @@ export default function StaffChat({ messages }) {
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const send = useServerFn(sendStaffMessage);
+  const send = sendStaffMessage;
   const bottom = useRef(null);
 
   useEffect(() => setList(messages), [messages]);
