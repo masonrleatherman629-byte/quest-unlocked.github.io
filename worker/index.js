@@ -92,7 +92,9 @@ async function currentUser(request, env) {
   if (!id) return null;
   const raw = await env.SESSIONS.get("session:" + id);
   if (!raw) return null;
-  return JSON.parse(raw);
+  const user = JSON.parse(raw);
+  if (user.status && user.status.toLowerCase() !== "active") return null;
+  return user;
 }
 async function requireUser(request, env, admin = false) {
   const user = await currentUser(request, env);
