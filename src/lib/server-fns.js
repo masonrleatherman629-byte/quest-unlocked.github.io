@@ -42,16 +42,35 @@ export async function callerIdentity(_base44, user) {
     avatar_url: record?.avatar_url || record?.discord_avatar_url || user?.avatar_url || "",
   };
 }
+const gameTitleKey = (value) => (value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
 export async function createGame(arg) {
   const fields = { ...dataOf(arg) };
   delete fields.quiet;
   const user = await requireAdmin();
+  const titleKey = gameTitleKey(fields.title);
+  if (!titleKey) throw new Error("Enter a game title.");
   const existing = (await list("Game", { sort: "-created_date", limit: 500 }))
-    .find((game) => (game.title || "").trim().toLowerCase() === (fields.title || "").trim().toLowerCase());
+    .find((game) => gameTitleKey(game.title) === titleKey);
   const author = await callerIdentity(null, user);
   const patch = { ...fields, author_name: author.name, author_avatar_url: author.avatar_url };
-  if (existing) return update("Game", existing.id, patch);
-  return create("Game", patch);
+  if (existing) {
+    // Reposts update the existing page; blank fields never erase saved details.
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined || value === null || value === "") delete patch[key];
+    }
+    for (const key of ["screenshots", "video_urls"]) {
+      if (Array.isArray(patch[key]) && patch[key].length) {
+        patch[key] = [...new Set([...(existing[key] || []), ...patch[key]])].slice(0, 12);
+      } else {
+        delete patch[key];
+      }
+    }
+    const game = await update("Game", existing.id, patch);
+    return { merged: true, game };
+  }
+  const game = await create("Game", patch);
+  return { merged: false, game };
 }
 export async function updateGame(arg) {
   const { id, ...patch } = dataOf(arg);
