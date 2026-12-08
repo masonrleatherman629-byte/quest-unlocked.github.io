@@ -1,3 +1,5 @@
+import { apiUrl } from "@/lib/api";
+
 const STORAGE_KEY = "quest-unlocked:vrsrc-connection";
 
 export function getVrSrcConnection() {
@@ -54,7 +56,7 @@ export function vrSrcFileUrl(connection, file) {
   if (!connection?.baseUri || !/^(meta\.7z|[a-f0-9]{32})$/i.test(file)) {
     throw new Error("Invalid vrSrc connection or file identifier.");
   }
-  return "/api/vrsrc/proxy?baseUri=" + encodeURIComponent(connection.baseUri) + "&file=" + encodeURIComponent(file);
+  return apiUrl("/api/vrsrc/proxy?baseUri=" + encodeURIComponent(connection.baseUri) + "&file=" + encodeURIComponent(file));
 }
 
 export async function downloadVrSrcRelease(game, onProgress = () => {}) {
@@ -91,7 +93,7 @@ export async function syncVrSrcCatalog(onProgress = () => {}) {
   const archiveBlob = await response.blob();
   onProgress({ stage: "extracting", percent: null });
   const { Archive } = await import("https://cdn.jsdelivr.net/npm/libarchive.js@2.0.2/dist/libarchive.js");
-  Archive.init({ workerUrl: "/api/vrsrc/archive-worker" });
+  Archive.init({ workerUrl: apiUrl("/api/vrsrc/archive-worker") });
   const archive = await Archive.open(new File([archiveBlob], "meta.7z"));
   if (await archive.hasEncryptedData()) archive.usePassword(connection.password);
   const entries = await archive.extractFiles();
