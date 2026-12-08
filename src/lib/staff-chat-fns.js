@@ -1,34 +1,19 @@
-const db = globalThis.__B44_DB__ || { auth:{ isAuthenticated: async()=>false, me: async()=>null }, entities:new Proxy({}, { get:()=>({ filter:async()=>[], get:async()=>null, create:async()=>({}), update:async()=>({}), delete:async()=>({}) }) }), integrations:{ Core:{ UploadFile:async()=>({ file_url:'' }) } } };
-
-import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
-import { requireUser } from "@/lib/auth-middleware";
+import { apiFetch } from "@/lib/api";
 import { callerIdentity } from "@/lib/server-fns";
 
-// The team's own channel, so it stays with the manage area: admins only, both ways.
-export const listStaffMessages = createServerFn({ method: "GET" })
-  .middleware([requireUser])
-  .handler(async ({ context }) => {
-    // A member who is not staff sees the admins-only screen, not an error page.
-    if (context.user.role !== "admin") return [];
-    const page = await context
-      .getBase44()
-      .entities.StaffMessage.list({ sort: "created_date", limit: 200 });
-    return page.items;
-  });
-
-export const sendStaffMessage = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(z.object({ body: z.string().min(1).max(2000) }))
-  .handler(async ({ data, context }) => {
-    if (context.user.role !== "admin") {
-      throw Object.assign(new Error("Forbidden"), { status: 403 });
-    }
-    const base44 = context.getBase44();
-    const author = await callerIdentity(base44, context.user);
-    return db.entities.StaffMessage.create({
-      body: data.body.trim(),
-      author_name: author.name,
-      author_avatar_url: author.avatar_url,
-    });
-  });
+const dataOf = (arg) => arg?.data ?? arg ?? {};
+const me = async () => (await apiFetch("/api/auth/me")).user || null;
+export async function listStaffMessages() {
+  const user = await me();
+  if (!user?.admin) return [];
+  return (await apiFetch("/api/entities/StaffMessage?sort=created_date&limit=200")).items || [];
+}
+export async function sendStaffMessage(arg) {
+  const user = await me();
+  if (!user?.admin) throw new Error("Administrator permission required.");
+  const author = await callerIdentity(null, user);
+  return (await apiFetch("/api/entities/StaffMessage", {
+    method: "POST",
+    body: JSON.stringify({ body: dataOf(arg).body.trim(), author_name: author.name, author_avatar_url: author.avatar_url }),
+  })).item;
+}
