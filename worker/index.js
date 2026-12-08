@@ -792,6 +792,60 @@ export default {
         return json({ available: true, metadata: "meta.7z" }, 200, headers);
       }
 
+      if (url.pathname === "/api/vrsrc/proxy" && request.method === "GET") {
+        const base = url.searchParams.get("baseUri") || "";
+        const file = url.searchParams.get("file") || "";
+        let target;
+        try { target = new URL(base); } catch { return json({ error: "Invalid vrSrc server URL." }, 400, headers); }
+        const host = target.hostname.toLowerCase().replace(/\.$/, "");
+        const ip = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+        const privateIp = ip && (() => {
+          const [a,b,c,d] = ip.slice(1).map(Number);
+          return [a,b,c,d].some((n) => n > 255) || a === 0 || a === 10 || a === 127 || a >= 224 ||
+            (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+            (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 0 || b === 168)) ||
+            (a === 198 && (b === 18 || b === 19));
+        })();
+        if (target.protocol !== "https:" || target.username || target.password || (target.port && target.port !== "443") ||
+            !host.includes(".") || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+            host.endsWith(".internal") || host.endsWith(".test") || privateIp || host.startsWith("[")) {
+          return json({ error: "Use a public HTTPS vrSrc server." }, 400, headers);
+        }
+        if (file !== "meta.7z" && !/^[a-f0-9]{32}$/i.test(file)) return json({ error: "Invalid vrSrc file identifier." }, 400, headers);
+        target.pathname = target.pathname.replace(/\/+$/, "") + "/" + file;
+        target.search = "";
+        target.hash = "";
+        const requestHeaders = { accept: "application/octet-stream", "user-agent": "rclone/v1.72.1" };
+        const range = request.headers.get("range");
+        if (range && /^bytes=\d*-\d*$/.test(range)) requestHeaders.range = range;
+        let upstream;
+        try {
+          upstream = await fetch(target.toString(), { headers: requestHeaders, redirect: "manual", signal: AbortSignal.timeout(30000) });
+        } catch {
+          return json({ error: "Could not reach the vrSrc server." }, 502, headers);
+        }
+        if ([301,302,303,307,308].includes(upstream.status)) {
+          await upstream.body?.cancel();
+          return json({ error: "The vrSrc server redirected this file request. Use its final HTTPS URL." }, 502, headers);
+        }
+        if (!upstream.ok && upstream.status !== 206) {
+          await upstream.body?.cancel();
+          return json({ error: upstream.status === 404 ? "File not found on the vrSrc server." : "The vrSrc server rejected the file request." }, upstream.status, headers);
+        }
+        const outHeaders = {
+          ...headers,
+          "content-type": upstream.headers.get("content-type") || "application/octet-stream",
+          "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
+          "accept-ranges": upstream.headers.get("accept-ranges") || "bytes",
+        };
+        for (const name of ["content-length", "content-range", "last-modified", "etag"]) {
+          const value = upstream.headers.get(name);
+          if (value) outHeaders[name] = value;
+        }
+        return new Response(upstream.body, { status: upstream.status, headers: outHeaders });
+      }
+
       if (url.pathname === "/api/store-image" && request.method === "GET") {
         const target = url.searchParams.get("url") || "";
         let parsed;
