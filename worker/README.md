@@ -47,6 +47,8 @@ A public GitHub repository means uploaded files are publicly accessible, includi
 
 This is the authentication and file-storage foundation, not yet a complete migration of the old Base44 backend. Existing catalogue, votes, download tracking, publishers, bundles, requests, and moderation features still need their API/data migration before every original feature is live.
 
-## KV list caching
 
-The Worker keeps OAuth state, login sessions, and entity records in Workers KV. Entity collection scans are cached through the Cloudflare Cache API for 45 seconds per data-center location. Entity creates, updates, and deletes invalidate the corresponding local cache; the short TTL bounds stale reads at other locations. Authorization and request filters are always applied after reading the cached raw records.
+
+## Public API caching
+
+Cloudflare Workers Cache is enabled for public entity-list API responses only. The public catalogue, updates, publishers, and other public collections are cached at the edge for 15 seconds with a short stale-while-revalidate window. Request query parameters are part of the cache key, so filters, sort order, and page limits remain distinct. Private account collections are never edge-cached. The Worker continues to use KV for sessions and persistent records.
