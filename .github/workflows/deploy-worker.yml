@@ -42,3 +42,43 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke-test live API and edge cache
+        run: |
+          node --input-type=module <<'NODE'
+          const base = "https://quest-unlocked-github-io.questunlocked-login.workers.dev";
+          const fail = (message, details) => {
+            console.error(message, details || "");
+            process.exit(1);
+          };
+
+          const healthResponse = await fetch(base + "/api/health");
+          const health = await healthResponse.json().catch(() => ({}));
+          if (!healthResponse.ok || health.ok !== true || health.database !== true) {
+            fail("Live Worker health check failed.", { status: healthResponse.status, health });
+          }
+
+          const url = base + "/api/entities/Game?limit=3";
+          let catalogue;
+          let secondCacheStatus = "";
+          for (let i = 0; i < 2; i++) {
+            const response = await fetch(url, { headers: { accept: "application/json" } });
+            catalogue = await response.json().catch(() => ({}));
+            if (!response.ok || !Array.isArray(catalogue.items)) {
+              fail("Public game catalogue API failed.", { status: response.status, body: catalogue });
+            }
+            if (i === 1) secondCacheStatus = response.headers.get("cf-cache-status") || "";
+          }
+
+          if (!secondCacheStatus || !["HIT", "REVALIDATED"].includes(secondCacheStatus.toUpperCase())) {
+            fail("The repeated public catalogue request did not hit Workers Cache.", {
+              second_cache_status: secondCacheStatus || "missing",
+            });
+          }
+
+          console.log(JSON.stringify({
+            worker_health: "online",
+            kv_database_binding: health.database,
+            public_games_returned: catalogue.items.length,
+            repeated_request_cache_status: secondCacheStatus,
+          }, null, 2));
+          NODE
