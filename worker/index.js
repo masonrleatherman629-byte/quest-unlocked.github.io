@@ -283,8 +283,6 @@ const PUBLIC_READ = new Set(["Game","Bundle","Publisher","Update","Download","Ga
 const OWNER_READ = new Set(["Favorite","GameRequest"]);
 const USER_WRITE = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
 const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
-const ENTITY_PREFIX = "entity:";
-function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
 async function readEntity(env, name, id) {
   const record = await env.SITE_DB.prepare(
     "SELECT data_json FROM site_entities_v1 WHERE entity_type = ? AND entity_id = ?"
@@ -298,8 +296,8 @@ async function listEntities(env, name) {
   return (result.results || []).map((record) => JSON.parse(record.data_json));
 }
 async function writeEntity(env, name, id, row) {
-  const createdAt = row.created_date || new Date().toISOString();
-  const updatedAt = row.updated_date || createdAt;
+  const createdAt = String(row.created_date || new Date().toISOString());
+  const updatedAt = String(row.updated_date || createdAt);
   await env.SITE_DB.prepare(
     "INSERT INTO site_entities_v1 (entity_type, entity_id, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?) " +
     "ON CONFLICT(entity_type, entity_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at"
