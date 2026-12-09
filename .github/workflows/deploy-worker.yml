@@ -6,6 +6,7 @@ on:
     branches: ["main"]
     paths:
       - "worker/**"
+      - ".github/workflows/deploy-worker.yml"
 
 concurrency:
   group: "cloudflare-worker"
