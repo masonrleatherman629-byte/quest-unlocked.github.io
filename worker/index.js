@@ -283,30 +283,68 @@ const PUBLIC_READ = new Set(["Game","Bundle","Publisher","Update","Download","Ga
 const OWNER_READ = new Set(["Favorite","GameRequest"]);
 const USER_WRITE = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
 const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
+const ENTITY_PREFIX = "entity:";
+function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
 async function readEntity(env, name, id) {
-  const record = await env.SITE_DB.prepare(
-    "SELECT data_json FROM site_entities_v1 WHERE entity_type = ? AND entity_id = ?"
-  ).bind(name, String(id)).first();
-  return record ? JSON.parse(record.data_json) : null;
+  const raw = await env.SESSIONS.get(entityKey(name, id));
+  return raw ? JSON.parse(raw) : null;
+}
+
+// Cache only the raw entity list. Access checks and filters run after this helper,
+// so user-specific records are never served from cache without authorization.
+function entityListCacheKey(name) {
+  return new Request("https://quest-unlocked-entity-cache.invalid/v1/" + encodeURIComponent(name));
+}
+async function invalidateEntityListCache(name) {
+  try {
+    const cache = globalThis.caches?.default;
+    if (cache) await cache.delete(entityListCacheKey(name));
+  } catch {
+    // Cache invalidation is best-effort; the short TTL bounds stale reads.
+  }
 }
 async function listEntities(env, name) {
-  const result = await env.SITE_DB.prepare(
-    "SELECT data_json FROM site_entities_v1 WHERE entity_type = ? ORDER BY rowid"
-  ).bind(name).all();
-  return (result.results || []).map((record) => JSON.parse(record.data_json));
+  const cache = globalThis.caches?.default;
+  const cacheKey = entityListCacheKey(name);
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return await hit.json();
+    } catch {}
+  }
+
+  const keys = [];
+  let cursor;
+  do {
+    const page = await env.SESSIONS.list({ prefix: ENTITY_PREFIX + name + ":", cursor, limit: 1000 });
+    keys.push(...page.keys.map((item) => item.name));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  const rows = await Promise.all(keys.map(async (key) => {
+    const raw = await env.SESSIONS.get(key);
+    return raw ? JSON.parse(raw) : null;
+  }));
+  const result = rows.filter(Boolean);
+
+  if (cache) {
+    try {
+      await cache.put(cacheKey, new Response(JSON.stringify(result), {
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "public, max-age=45",
+        },
+      }));
+    } catch {}
+  }
+  return result;
 }
 async function writeEntity(env, name, id, row) {
-  const createdAt = String(row.created_date || new Date().toISOString());
-  const updatedAt = String(row.updated_date || createdAt);
-  await env.SITE_DB.prepare(
-    "INSERT INTO site_entities_v1 (entity_type, entity_id, data_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?) " +
-    "ON CONFLICT(entity_type, entity_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at"
-  ).bind(name, String(id), JSON.stringify(row), createdAt, updatedAt).run();
+  await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
+  await invalidateEntityListCache(name);
 }
 async function deleteEntity(env, name, id) {
-  await env.SITE_DB.prepare(
-    "DELETE FROM site_entities_v1 WHERE entity_type = ? AND entity_id = ?"
-  ).bind(name, String(id)).run();
+  await env.SESSIONS.delete(entityKey(name, id));
+  await invalidateEntityListCache(name);
 }
 function entityCanRead(name, row, user) {
   if (PUBLIC_READ.has(name)) return true;
@@ -366,29 +404,13 @@ export default {
     try {
       if (url.pathname === "/api/health" && request.method === "GET") {
         let database = false;
-        let entityRecords = null;
-        try {
-          if (env.SITE_DB) {
-            const result = await env.SITE_DB.prepare("SELECT COUNT(*) AS total FROM site_entities_v1").first();
-            entityRecords = Number(result?.total || 0);
-            database = true;
-          }
-        } catch {}
-        let sessionsConnected = false;
         try {
           if (env.SESSIONS) {
             await env.SESSIONS.get("health:probe");
-            sessionsConnected = true;
+            database = true;
           }
         } catch {}
-        return json({
-          ok: true,
-          database,
-          entity_records: entityRecords,
-          sessions_connected: sessionsConnected,
-          service: "quest-unlocked-api",
-          checked_at: new Date().toISOString(),
-        }, 200, headers);
+        return json({ ok: true, database, service: "quest-unlocked-api", checked_at: new Date().toISOString() }, 200, headers);
       }
 
       if (url.pathname === "/api/auth/login" && request.method === "GET") {
