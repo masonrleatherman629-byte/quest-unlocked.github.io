@@ -6,10 +6,6 @@ compatibility_date = "2026-12-01"
 binding = "SESSIONS"
 id = "46d2dec5217b437fb88d014961b571e1"
 
-[[d1_databases]]
-binding = "SITE_DB"
-database_name = "quest-unlocked-db"
-database_id = "d291b6af-0162-4994-a924-38483e95595a"
 
 [vars]
 SITE_URL = "https://quest-unlocked.github.io/"
