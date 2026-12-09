@@ -41,6 +41,14 @@ GitHub Pages hosts the frontend. This Worker handles Google sign-in and secure w
 - `PUT /api/storage/file` — admin-only text-file create/update.
 - `DELETE /api/storage/file?path=...` — admin-only delete.
 
+## Database storage
+
+Application entities (games, publishers, bundles, updates, comments, votes, requests, profiles, and related records) are stored in the existing Cloudflare D1 database `quest-unlocked-db`. The Worker binds it as `SITE_DB`.
+
+Workers KV is reserved for short-lived OAuth state and login sessions (`SESSIONS`). A one-time step in the Worker deployment workflow copies the existing `entity:` records from KV into D1 before the new Worker is deployed. The old KV records are deliberately retained as a non-destructive backup.
+
+Do not restore application entities into KV. Use D1 for persistent site records.
+
 ## Important limitations
 
 A public GitHub repository means uploaded files are publicly accessible, including through GitHub itself. The Worker protects write operations, not public visibility. GitHub is repository-backed file storage, not a general-purpose object-storage service; keep uploads modest and avoid frequent large-file writes.
