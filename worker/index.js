@@ -284,22 +284,105 @@ const OWNER_READ = new Set(["Favorite","GameRequest"]);
 const USER_WRITE = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
 const OWNER_EDIT = new Set(["Favorite","Comment","GameVote","Benchmark","GameRequest","VrMod"]);
 const ENTITY_PREFIX = "entity:";
+const ENTITY_INDEX_PREFIX = "entity-index:";
+const LEGACY_ENTITY_EXPORT_URL = "https://raw.githubusercontent.com/masonrleatherman629-byte/quest-unlocked-original-source-files/main/quest-unlocked-database-export.json";
+let legacyEntityExportCache = null;
+
 function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
+function entityIndexKey(name) { return ENTITY_INDEX_PREFIX + name; }
+
 async function readEntity(env, name, id) {
   const raw = await env.SESSIONS.get(entityKey(name, id));
   return raw ? JSON.parse(raw) : null;
 }
-async function listEntities(env, name) {
-  const keys = [];
-  let cursor;
-  do {
-    const page = await env.SESSIONS.list({ prefix: ENTITY_PREFIX + name + ":", cursor, limit: 1000 });
-    keys.push(...page.keys.map((item) => item.name));
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-  const rows = await Promise.all(keys.map(async (key) => {
+
+async function loadLegacyEntityExport() {
+  if (legacyEntityExportCache && Date.now() - legacyEntityExportCache.loadedAt < 60000) {
+    return legacyEntityExportCache.data;
+  }
+  const response = await fetch(LEGACY_ENTITY_EXPORT_URL, {
+    headers: { "user-agent": "Quest-Unlocked-Entity-Index-Fallback" },
+  });
+  if (!response.ok) throw new Error("The temporary catalogue backup could not be loaded.");
+  const data = await response.json();
+  if (data.app !== "Quest Unlocked" || !data.records || typeof data.records !== "object") {
+    throw new Error("The temporary catalogue backup failed its integrity check.");
+  }
+  legacyEntityExportCache = { loadedAt: Date.now(), data };
+  return data;
+}
+
+// Index writes happen only after a list index exists. This avoids an extra KV
+// read/write for every normal create or delete before a collection is indexed.
+async function updateEntityIndex(env, name, { add = [], remove = [] } = {}) {
+  try {
+    const key = entityIndexKey(name);
     const raw = await env.SESSIONS.get(key);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return;
+    const stored = JSON.parse(raw);
+    if (!Array.isArray(stored)) return;
+    const ids = new Set(stored.map(String));
+    for (const id of add) ids.add(String(id));
+    for (const id of remove) ids.delete(String(id));
+    await env.SESSIONS.put(key, JSON.stringify([...ids]));
+  } catch (error) {
+    console.error("Entity ID index update failed for", name, error?.message || error);
+  }
+}
+
+async function listEntities(env, name) {
+  let ids = null;
+  let backupRows = null;
+  const indexKey = entityIndexKey(name);
+  const indexRaw = await env.SESSIONS.get(indexKey);
+
+  if (indexRaw) {
+    try {
+      const stored = JSON.parse(indexRaw);
+      if (Array.isArray(stored) && stored.every((id) => typeof id === "string")) ids = stored;
+    } catch {}
+  }
+
+  if (!ids) {
+    const keys = [];
+    let cursor;
+    try {
+      do {
+        const page = await env.SESSIONS.list({ prefix: ENTITY_PREFIX + name + ":", cursor, limit: 1000 });
+        keys.push(...page.keys.map((item) => item.name));
+        cursor = page.list_complete ? undefined : page.cursor;
+      } while (cursor);
+      const prefix = ENTITY_PREFIX + name + ":";
+      ids = keys.map((key) => key.slice(prefix.length)).filter(Boolean);
+    } catch (error) {
+      if (!/KV list\(\) limit exceeded for the day/i.test(error?.message || "")) throw error;
+      const backup = await loadLegacyEntityExport();
+      const records = backup.records[name];
+      if (!Array.isArray(records)) throw error;
+      backupRows = records.filter((row) => row && row.id !== undefined && row.id !== null)
+        .map((row) => ({ ...row, id: String(row.id) }));
+      ids = backupRows.map((row) => row.id);
+      console.warn("KV list quota reached; bootstrapping", name, "from the last verified export.");
+    }
+
+    // Save the manifest so the next list uses one KV get plus record gets,
+    // instead of another billable KV list operation.
+    try {
+      await env.SESSIONS.put(indexKey, JSON.stringify(ids));
+    } catch (error) {
+      console.error("Unable to save entity ID index for", name, error?.message || error);
+    }
+  }
+
+  const backupById = backupRows ? new Map(backupRows.map((row) => [String(row.id), row])) : null;
+  const rows = await Promise.all(ids.map(async (id) => {
+    try {
+      const raw = await env.SESSIONS.get(entityKey(name, id));
+      return raw ? JSON.parse(raw) : (backupById?.get(String(id)) || null);
+    } catch (error) {
+      if (backupById?.has(String(id))) return backupById.get(String(id));
+      throw error;
+    }
   }));
   return rows.filter(Boolean);
 }
@@ -450,6 +533,7 @@ export default {
           created_date: existingUser?.created_date || now,
           updated_date: now,
         }));
+        await updateEntityIndex(env, "User", { add: [user.id] });
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
@@ -630,6 +714,7 @@ export default {
           const rows = backup.records[name];
           if (!Array.isArray(rows)) return json({ error: "Missing records for " + name + "." }, 422, headers);
           imported[name] = 0; skipped[name] = 0;
+          const indexAdds = [];
           for (const row of rows) {
             if (!row || typeof row !== "object" || !row.id || !entityRequired(name, row)) {
               return json({ error: "Invalid " + name + " record in legacy export." }, 422, headers);
@@ -637,8 +722,10 @@ export default {
             const key = entityKey(name, String(row.id));
             if (await env.SESSIONS.get(key)) { skipped[name]++; continue; }
             await env.SESSIONS.put(key, JSON.stringify(row));
+            indexAdds.push(String(row.id));
             imported[name]++;
           }
+          await updateEntityIndex(env, name, { add: indexAdds });
           await purgePublicEntityCache(ctx, name);
         }
         return json({ ok: true, exported_at: backup.exported_at, imported, skipped,
@@ -691,6 +778,7 @@ export default {
           const row = { ...data, id: recordId, created_by_id: (name === "Download" || name === "GameRequest") ? (user?.id || "") : user.id, created_date: now, updated_date: now };
           if (name === "VrMod" && !user.admin) row.approved = false;
           await env.SESSIONS.put(entityKey(name, recordId), JSON.stringify(row));
+          await updateEntityIndex(env, name, { add: [recordId] });
           await purgePublicEntityCache(ctx, name);
           return json({ item: row }, 201, headers);
         }
@@ -767,6 +855,7 @@ export default {
           if (!existing) return json({ error: "Record not found." }, 404, headers);
           if (!entityCanChange(name, existing, user) || (name === "GameRequest" && !user.admin)) return json({ error: "You do not have permission to delete this record." }, user ? 403 : 401, headers);
           await env.SESSIONS.delete(entityKey(name, id));
+          await updateEntityIndex(env, name, { remove: [id] });
           await purgePublicEntityCache(ctx, name);
           return json({ ok: true }, 200, headers);
         }
