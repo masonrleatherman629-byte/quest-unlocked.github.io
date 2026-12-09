@@ -366,16 +366,26 @@ export default {
     try {
       if (url.pathname === "/api/health" && request.method === "GET") {
         let database = false;
+        let entityRecords = null;
         try {
           if (env.SITE_DB) {
-            await env.SITE_DB.prepare("SELECT 1 AS ok").first();
+            const result = await env.SITE_DB.prepare("SELECT COUNT(*) AS total FROM site_entities_v1").first();
+            entityRecords = Number(result?.total || 0);
             database = true;
+          }
+        } catch {}
+        let sessionsConnected = false;
+        try {
+          if (env.SESSIONS) {
+            await env.SESSIONS.get("health:probe");
+            sessionsConnected = true;
           }
         } catch {}
         return json({
           ok: true,
           database,
-          sessions_connected: Boolean(env.SESSIONS),
+          entity_records: entityRecords,
+          sessions_connected: sessionsConnected,
           service: "quest-unlocked-api",
           checked_at: new Date().toISOString(),
         }, 200, headers);
