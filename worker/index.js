@@ -290,6 +290,10 @@ let legacyEntityExportCache = null;
 
 function entityKey(name, id) { return ENTITY_PREFIX + name + ":" + id; }
 function entityIndexKey(name) { return ENTITY_INDEX_PREFIX + name; }
+function nextUtcEntityIndexRefresh(now = Date.now()) {
+  const date = new Date(now);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1, 0, 15, 0);
+}
 
 async function readEntity(env, name, id) {
   const raw = await env.SESSIONS.get(entityKey(name, id));
@@ -320,11 +324,15 @@ async function updateEntityIndex(env, name, { add = [], remove = [] } = {}) {
     const raw = await env.SESSIONS.get(key);
     if (!raw) return;
     const stored = JSON.parse(raw);
-    if (!Array.isArray(stored)) return;
-    const ids = new Set(stored.map(String));
+    const currentIds = Array.isArray(stored) ? stored : stored?.ids;
+    if (!Array.isArray(currentIds)) return;
+    const ids = new Set(currentIds.map(String));
     for (const id of add) ids.add(String(id));
     for (const id of remove) ids.delete(String(id));
-    await env.SESSIONS.put(key, JSON.stringify([...ids]));
+    const manifest = Array.isArray(stored)
+      ? { ids: [...ids], source: "legacy-index", refreshed_at: new Date().toISOString(), refresh_after: nextUtcEntityIndexRefresh() }
+      : { ...stored, ids: [...ids] };
+    await env.SESSIONS.put(key, JSON.stringify(manifest));
   } catch (error) {
     console.error("Entity ID index update failed for", name, error?.message || error);
   }
@@ -333,17 +341,30 @@ async function updateEntityIndex(env, name, { add = [], remove = [] } = {}) {
 async function listEntities(env, name) {
   let ids = null;
   let backupRows = null;
+  let source = "kv";
   const indexKey = entityIndexKey(name);
   const indexRaw = await env.SESSIONS.get(indexKey);
+  let manifest = null;
 
   if (indexRaw) {
     try {
       const stored = JSON.parse(indexRaw);
-      if (Array.isArray(stored) && stored.every((id) => typeof id === "string")) ids = stored;
+      if (Array.isArray(stored) && stored.every((id) => typeof id === "string")) {
+        ids = stored;
+        manifest = {
+          ids,
+          source: "legacy-index",
+          refresh_after: 0,
+        };
+      } else if (stored && Array.isArray(stored.ids) && stored.ids.every((id) => typeof id === "string")) {
+        ids = stored.ids;
+        manifest = stored;
+      }
     } catch {}
   }
 
-  if (!ids) {
+  const refreshDue = !ids || !manifest?.refresh_after || Date.now() >= manifest.refresh_after;
+  if (refreshDue) {
     const keys = [];
     let cursor;
     try {
@@ -354,21 +375,50 @@ async function listEntities(env, name) {
       } while (cursor);
       const prefix = ENTITY_PREFIX + name + ":";
       ids = keys.map((key) => key.slice(prefix.length)).filter(Boolean);
+      source = "kv";
+      manifest = {
+        ids,
+        source,
+        refreshed_at: new Date().toISOString(),
+        refresh_after: nextUtcEntityIndexRefresh(),
+      };
     } catch (error) {
-      if (!/KV list\(\) limit exceeded for the day/i.test(error?.message || "")) throw error;
-      const backup = await loadLegacyEntityExport();
-      const records = backup.records[name];
-      if (!Array.isArray(records)) throw error;
-      backupRows = records.filter((row) => row && row.id !== undefined && row.id !== null)
-        .map((row) => ({ ...row, id: String(row.id) }));
-      ids = backupRows.map((row) => row.id);
-      console.warn("KV list quota reached; bootstrapping", name, "from the last verified export.");
+      if (!/KV list\(\) limit exceeded for the day/i.test(error?.message || "")) {
+        if (!ids) throw error;
+        console.warn("KV entity index refresh deferred for", name, error?.message || error);
+      }
+
+      if (!ids) {
+        const backup = await loadLegacyEntityExport();
+        const records = backup.records[name];
+        if (!Array.isArray(records)) throw error;
+        backupRows = records.filter((row) => row && row.id !== undefined && row.id !== null)
+          .map((row) => ({ ...row, id: String(row.id) }));
+        ids = backupRows.map((row) => row.id);
+        source = "export-fallback";
+        console.warn("KV list quota reached; bootstrapping", name, "from the last verified export.");
+      } else {
+        source = manifest?.source || "legacy-index";
+        if (/KV list\(\) limit exceeded for the day/i.test(error?.message || "")) {
+          const backup = await loadLegacyEntityExport();
+          const records = backup.records[name];
+          if (Array.isArray(records)) {
+            backupRows = records.filter((row) => row && row.id !== undefined && row.id !== null)
+              .map((row) => ({ ...row, id: String(row.id) }));
+          }
+        }
+      }
+      manifest = {
+        ids,
+        source,
+        refreshed_at: manifest?.refreshed_at || new Date().toISOString(),
+        refresh_after: nextUtcEntityIndexRefresh(),
+      };
     }
 
-    // Save the manifest so the next list uses one KV get plus record gets,
-    // instead of another billable KV list operation.
+    // Persist the manifest so ordinary list requests avoid KV.list().
     try {
-      await env.SESSIONS.put(indexKey, JSON.stringify(ids));
+      await env.SESSIONS.put(indexKey, JSON.stringify(manifest));
     } catch (error) {
       console.error("Unable to save entity ID index for", name, error?.message || error);
     }
