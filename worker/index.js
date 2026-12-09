@@ -289,30 +289,7 @@ async function readEntity(env, name, id) {
   const raw = await env.SESSIONS.get(entityKey(name, id));
   return raw ? JSON.parse(raw) : null;
 }
-
-// Cache only the raw entity list. Access checks and filters run after this helper,
-// so user-specific records are never served from cache without authorization.
-function entityListCacheKey(name) {
-  return new Request("https://quest-unlocked-entity-cache.invalid/v1/" + encodeURIComponent(name));
-}
-async function invalidateEntityListCache(name) {
-  try {
-    const cache = globalThis.caches?.default;
-    if (cache) await cache.delete(entityListCacheKey(name));
-  } catch {
-    // Cache invalidation is best-effort; the short TTL bounds stale reads.
-  }
-}
 async function listEntities(env, name) {
-  const cache = globalThis.caches?.default;
-  const cacheKey = entityListCacheKey(name);
-  if (cache) {
-    try {
-      const hit = await cache.match(cacheKey);
-      if (hit) return await hit.json();
-    } catch {}
-  }
-
   const keys = [];
   let cursor;
   do {
@@ -324,27 +301,7 @@ async function listEntities(env, name) {
     const raw = await env.SESSIONS.get(key);
     return raw ? JSON.parse(raw) : null;
   }));
-  const result = rows.filter(Boolean);
-
-  if (cache) {
-    try {
-      await cache.put(cacheKey, new Response(JSON.stringify(result), {
-        headers: {
-          "content-type": "application/json; charset=utf-8",
-          "cache-control": "public, max-age=45",
-        },
-      }));
-    } catch {}
-  }
-  return result;
-}
-async function writeEntity(env, name, id, row) {
-  await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
-  await invalidateEntityListCache(name);
-}
-async function deleteEntity(env, name, id) {
-  await env.SESSIONS.delete(entityKey(name, id));
-  await invalidateEntityListCache(name);
+  return rows.filter(Boolean);
 }
 function entityCanRead(name, row, user) {
   if (PUBLIC_READ.has(name)) return true;
@@ -475,12 +432,12 @@ export default {
         };
         if (user.status && user.status.toLowerCase() !== "active") return json({ error: "This account is not active. Contact an administrator." }, 403, headers);
         const now = new Date().toISOString();
-        await writeEntity(env, "User", user.id, {
+        await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify({
           ...user,
           created_by_id: user.id,
           created_date: existingUser?.created_date || now,
           updated_date: now,
-        });
+        }));
         await env.SESSIONS.put("session:" + sessionId, JSON.stringify(user), { expirationTtl: SESSION_TTL });
         const destination = env.SITE_URL || "https://masonrleatherman629-byte.github.io/quest-unlocked.github.io/";
         return new Response(null, { status: 302, headers: { location: destination, "set-cookie": setCookie("qu_session", sessionId, SESSION_TTL), "cache-control": "no-store" } });
@@ -537,7 +494,7 @@ export default {
         user.discord_name = discord.global_name || discord.username || "";
         user.discord_avatar_url = avatar;
         user.updated_date = new Date().toISOString();
-        await writeEntity(env, "User", user.id, user);
+        await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify(user));
         const session = JSON.parse(sessionRaw);
         session.discord_username = user.discord_username;
         session.discord_name = user.discord_name;
@@ -556,7 +513,7 @@ export default {
           user.discord_name = "";
           user.discord_avatar_url = "";
           user.updated_date = new Date().toISOString();
-          await writeEntity(env, "User", user.id, user);
+          await env.SESSIONS.put(entityKey("User", user.id), JSON.stringify(user));
         }
         const sessionId = cookie(request, "qu_session");
         const session = sessionId ? JSON.parse((await env.SESSIONS.get("session:" + sessionId)) || "{}") : null;
@@ -665,8 +622,9 @@ export default {
             if (!row || typeof row !== "object" || !row.id || !entityRequired(name, row)) {
               return json({ error: "Invalid " + name + " record in legacy export." }, 422, headers);
             }
-            if (await readEntity(env, name, String(row.id))) { skipped[name]++; continue; }
-            await writeEntity(env, name, String(row.id), row);
+            const key = entityKey(name, String(row.id));
+            if (await env.SESSIONS.get(key)) { skipped[name]++; continue; }
+            await env.SESSIONS.put(key, JSON.stringify(row));
             imported[name]++;
           }
         }
@@ -694,7 +652,12 @@ export default {
             return (av < bv ? -1 : av > bv ? 1 : 0) * (descending ? -1 : 1);
           });
           const limit = Math.max(1, Math.min(500, Number(url.searchParams.get("limit")) || 100));
-          return json({ items: rows.slice(0, limit), count: rows.length }, 200, headers);
+          // Only public collections are edge-cached. Private collections (User,
+          // Favorite, GameRequest) remain no-store and are always read per caller.
+          const responseHeaders = PUBLIC_READ.has(name)
+            ? { ...headers, "cloudflare-cdn-cache-control": "public, max-age=15, stale-while-revalidate=15" }
+            : headers;
+          return json({ items: rows.slice(0, limit), count: rows.length }, 200, responseHeaders);
         }
         if (request.method === "GET" && id) {
           const row = await readEntity(env, name, id);
@@ -710,7 +673,7 @@ export default {
           const recordId = name === "User" ? user.id : crypto.randomUUID();
           const row = { ...data, id: recordId, created_by_id: (name === "Download" || name === "GameRequest") ? (user?.id || "") : user.id, created_date: now, updated_date: now };
           if (name === "VrMod" && !user.admin) row.approved = false;
-          await writeEntity(env, name, recordId, row);
+          await env.SESSIONS.put(entityKey(name, recordId), JSON.stringify(row));
           return json({ item: row }, 201, headers);
         }
         if (request.method === "PUT" && id) {
@@ -755,7 +718,7 @@ export default {
           }
           const row = { ...existing, ...patch, id: existing.id, created_by_id: existing.created_by_id, created_date: existing.created_date, updated_date: new Date().toISOString() };
           if (name === "User" && patch.role !== undefined) row.admin = patch.role === "admin";
-          await writeEntity(env, name, id, row);
+          await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
           // Keep all active sessions in sync with profile and role changes.
           if (name === "User") {
             const sessionFields = ["name", "display_name", "avatar_url", "discord_username", "discord_name", "discord_avatar_url", "play_languages", "role", "admin", "status"];
@@ -784,7 +747,7 @@ export default {
           const existing = await readEntity(env, name, id);
           if (!existing) return json({ error: "Record not found." }, 404, headers);
           if (!entityCanChange(name, existing, user) || (name === "GameRequest" && !user.admin)) return json({ error: "You do not have permission to delete this record." }, user ? 403 : 401, headers);
-          await deleteEntity(env, name, id);
+          await env.SESSIONS.delete(entityKey(name, id));
           return json({ ok: true }, 200, headers);
         }
         return json({ error: "Method not allowed." }, 405, headers);
