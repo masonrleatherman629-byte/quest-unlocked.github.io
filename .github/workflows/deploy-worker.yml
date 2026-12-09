@@ -144,7 +144,7 @@ jobs:
             headers: { "cache-control": "no-cache" },
           });
           const data = await response.json().catch(() => ({}));
-          if (!response.ok || data.ok !== true || data.database !== true || data.sessions_connected !== true) {
+          if (!response.ok || data.ok !== true || data.database !== true || data.sessions_connected !== true || !(data.entity_records > 0)) {
             console.error("Worker health check failed:", { status: response.status, data });
             process.exit(1);
           }
