@@ -639,6 +639,7 @@ export default {
             await env.SESSIONS.put(key, JSON.stringify(row));
             imported[name]++;
           }
+          await purgePublicEntityCache(ctx, name);
         }
         return json({ ok: true, exported_at: backup.exported_at, imported, skipped,
           total_imported: Object.values(imported).reduce((a,b) => a+b, 0),
