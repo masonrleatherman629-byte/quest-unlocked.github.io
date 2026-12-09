@@ -46,6 +46,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const fail = (message) => { console.error(message); process.exit(1); };
+          import { readFile } from "node:fs/promises";
           const token = process.env.CLOUDFLARE_API_TOKEN;
           const account = process.env.CLOUDFLARE_ACCOUNT_ID;
           const namespace = process.env.KV_NAMESPACE_ID;
@@ -70,16 +71,8 @@ jobs:
             return data.result?.[0]?.results || [];
           }
 
-          await d1(`CREATE TABLE IF NOT EXISTS site_entities_v1 (
-            entity_type TEXT NOT NULL,
-            entity_id TEXT NOT NULL,
-            data_json TEXT NOT NULL,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            PRIMARY KEY (entity_type, entity_id)
-          )`);
-          await d1("CREATE INDEX IF NOT EXISTS idx_site_entities_v1_type ON site_entities_v1 (entity_type)");
-          await d1("CREATE TABLE IF NOT EXISTS site_migrations_v1 (migration_key TEXT PRIMARY KEY, completed_at TEXT NOT NULL)");
+          const schema = await readFile("worker/schema.sql", "utf8");
+          await d1(schema);
 
           const marker = await d1("SELECT migration_key FROM site_migrations_v1 WHERE migration_key = ?", ["kv-entities-to-d1-v1"]);
           if (marker.length) {
