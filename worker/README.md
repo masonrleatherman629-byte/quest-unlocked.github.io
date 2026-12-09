@@ -51,4 +51,4 @@ This is the authentication and file-storage foundation, not yet a complete migra
 
 ## Public API caching
 
-Cloudflare Workers Cache is enabled for public entity-list API responses only. The public catalogue, updates, publishers, and other public collections are cached at the edge for 15 seconds with a short stale-while-revalidate window. Request query parameters are part of the cache key, so filters, sort order, and page limits remain distinct. Private account collections are never edge-cached. The Worker continues to use KV for sessions and persistent records.
+Cloudflare Workers Cache is enabled for public entity-list API responses only. The public catalogue, updates, publishers, and other public collections are cached at the edge for up to one hour with a short stale-while-revalidate window. Writes purge the matching collection tag globally. Request query parameters are part of the cache key, so filters, sort order, and page limits remain distinct. Private account collections are never edge-cached. The Worker continues to use KV for sessions and persistent records.
