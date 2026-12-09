@@ -303,6 +303,18 @@ async function listEntities(env, name) {
   }));
   return rows.filter(Boolean);
 }
+async function purgePublicEntityCache(ctx, name) {
+  if (!PUBLIC_READ.has(name)) return;
+  try {
+    const result = await ctx.cache.purge({ tags: ["entity-list-" + name] });
+    if (!result?.success) {
+      console.error("Public entity cache purge was not accepted for", name, result?.errors || []);
+    }
+  } catch (error) {
+    // The TTL remains a fallback if cache purge is unavailable or rate-limited.
+    console.error("Public entity cache purge failed for", name, error?.message || error);
+  }
+}
 function entityCanRead(name, row, user) {
   if (PUBLIC_READ.has(name)) return true;
   if (!user) return false;
@@ -349,7 +361,7 @@ function storageRepo(env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const headers = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
@@ -655,7 +667,11 @@ export default {
           // Only public collections are edge-cached. Private collections (User,
           // Favorite, GameRequest) remain no-store and are always read per caller.
           const responseHeaders = PUBLIC_READ.has(name)
-            ? { ...headers, "cloudflare-cdn-cache-control": "public, max-age=15, stale-while-revalidate=15" }
+            ? {
+                ...headers,
+                "cloudflare-cdn-cache-control": "public, max-age=3600, stale-while-revalidate=300",
+                "cache-tag": "entity-list-" + name,
+              }
             : headers;
           return json({ items: rows.slice(0, limit), count: rows.length }, 200, responseHeaders);
         }
@@ -674,6 +690,7 @@ export default {
           const row = { ...data, id: recordId, created_by_id: (name === "Download" || name === "GameRequest") ? (user?.id || "") : user.id, created_date: now, updated_date: now };
           if (name === "VrMod" && !user.admin) row.approved = false;
           await env.SESSIONS.put(entityKey(name, recordId), JSON.stringify(row));
+          await purgePublicEntityCache(ctx, name);
           return json({ item: row }, 201, headers);
         }
         if (request.method === "PUT" && id) {
@@ -719,6 +736,7 @@ export default {
           const row = { ...existing, ...patch, id: existing.id, created_by_id: existing.created_by_id, created_date: existing.created_date, updated_date: new Date().toISOString() };
           if (name === "User" && patch.role !== undefined) row.admin = patch.role === "admin";
           await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
+          await purgePublicEntityCache(ctx, name);
           // Keep all active sessions in sync with profile and role changes.
           if (name === "User") {
             const sessionFields = ["name", "display_name", "avatar_url", "discord_username", "discord_name", "discord_avatar_url", "play_languages", "role", "admin", "status"];
@@ -748,6 +766,7 @@ export default {
           if (!existing) return json({ error: "Record not found." }, 404, headers);
           if (!entityCanChange(name, existing, user) || (name === "GameRequest" && !user.admin)) return json({ error: "You do not have permission to delete this record." }, user ? 403 : 401, headers);
           await env.SESSIONS.delete(entityKey(name, id));
+          await purgePublicEntityCache(ctx, name);
           return json({ ok: true }, 200, headers);
         }
         return json({ error: "Method not allowed." }, 405, headers);
