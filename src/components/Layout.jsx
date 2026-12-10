@@ -23,9 +23,8 @@ const NAV = [
 { to: "/updates", key: "nav_updates" },
 { to: "/requests", key: "nav_requests" },
 { to: "/connect", key: "nav_connect" },
-{ to: "/status/", label: "Status" },
-{ to: "/launcher/", label: "Launcher" },
-{ to: "/extensions/", label: "Extensions" }];
+{ to: "/status/", label: "Status", static: true },
+{ to: "/launcher/", label: "Launcher", static: true }];
 
 const LOGO_URL = "/quest-unlocked-mascot.svg";
 
@@ -51,6 +50,23 @@ function hexToHsl(hex) {
 
 const linkClass = "rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground";
 const activeClass = { className: "text-foreground" };
+
+// Status and Launcher are plain pages in public/, so they load as normal links.
+// A router link to them would show the app's not-found page.
+function NavLink({ item, label }) {
+  if (item.static) {
+    return (
+      <a href={item.to} className={linkClass}>
+        {label}
+      </a>
+    );
+  }
+  return (
+    <Link to={item.to} className={linkClass} activeProps={activeClass}>
+      {label}
+    </Link>
+  );
+}
 
 export default function Layout({ children }) {
   const { user, isAuthenticated, isLoadingAuth, logout, navigateToLogin } = useAuth();
@@ -103,9 +119,7 @@ export default function Layout({ children }) {
 
             <nav className="hidden flex-wrap items-center gap-1 lg:flex">
               {NAV.map((item) =>
-              <Link key={item.to} to={item.to} className={linkClass} activeProps={activeClass}>
-                  {item.label || t(item.key)}
-                </Link>
+              <NavLink key={item.to} item={item} label={item.label || t(item.key)} />
               )}
               <MoreMenu className={linkClass} />
               {isAuthenticated &&
@@ -152,9 +166,7 @@ export default function Layout({ children }) {
 
           <nav className="flex items-center gap-1 overflow-x-auto pb-2 lg:hidden">
             {NAV.map((item) =>
-            <Link key={item.to} to={item.to} className={linkClass} activeProps={activeClass}>
-                {item.label || t(item.key)}
-              </Link>
+            <NavLink key={item.to} item={item} label={item.label || t(item.key)} />
             )}
             <MoreMenu className="flex items-center gap-1.5 rounded-md px-3 py-2 text-sm text-muted-foreground" />
             {isAuthenticated &&
