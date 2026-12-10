@@ -509,6 +509,17 @@ const BOT_CHANNEL_FIELDS = {
   deleted_requests: "deleted_requests_channel_id",
 };
 
+// When a channel id is not saved, the bot looks the channel up by these names.
+const BOT_CHANNEL_NAMES = {
+  updates: ["updates", "site-updates", "announcements"],
+  new_games: ["new-games", "newgames", "games"],
+  leaks: ["leaks", "leak"],
+  requests: ["requests", "game-requests"],
+  approved_requests: ["approved-requests", "approved requests"],
+  refused_requests: ["refused-requests", "refused requests"],
+  deleted_requests: ["deleted-requests", "deleted requests"],
+};
+
 const BOT_DEFAULTS = {
   enabled: true,
   bot_name: BOT_NAME,
@@ -611,19 +622,70 @@ async function discordPingRole(env, config, channelId) {
   }
 }
 
-// Post to a set of channels by name. Only channels with a saved id are used.
+// The servers the bot is in. Used to find a channel by name when no id is saved.
+async function botGuildIds(env) {
+  const token = env.DISCORD_BOT_TOKEN || "";
+  if (!token) return [];
+  try {
+    const response = await fetch(DISCORD_API + "/users/@me/guilds", { headers: { authorization: "Bot " + token } });
+    if (!response.ok) return [];
+    const guilds = await response.json();
+    return Array.isArray(guilds) ? guilds.map((guild) => guild.id).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function discordChannels(env) {
+  const token = env.DISCORD_BOT_TOKEN || "";
+  if (!token) return [];
+  const channels = [];
+  for (const guildId of await botGuildIds(env)) {
+    try {
+      const response = await fetch(DISCORD_API + "/guilds/" + encodeURIComponent(guildId) + "/channels", {
+        headers: { authorization: "Bot " + token },
+      });
+      if (!response.ok) continue;
+      const rows = await response.json();
+      if (Array.isArray(rows)) channels.push(...rows.filter((row) => [0, 5, 15].includes(row.type)));
+    } catch {
+      // Try the next server.
+    }
+  }
+  return channels;
+}
+
+// A saved channel id wins. Without one, the channel is found by name.
+async function resolveBotChannel(env, config, key) {
+  const saved = config?.[BOT_CHANNEL_FIELDS[key]] || "";
+  if (saved) return saved;
+  const names = BOT_CHANNEL_NAMES[key] || [];
+  if (!names.length) return "";
+  const channels = await discordChannels(env);
+  for (const name of names) {
+    const match = channels.find((channel) => roleKey(channel.name) === roleKey(name));
+    if (match) return match.id;
+  }
+  return "";
+}
+
+async function sendWithPing(env, config, channelId, payload, ping = true) {
+  let body = payload;
+  if (ping && !payload.content) {
+    const role = await discordPingRole(env, config, channelId);
+    if (role) body = { ...payload, content: "<@&" + role + ">", allowed_mentions: { parse: ["roles"] } };
+  }
+  return discordSend(env, channelId, body);
+}
+
+// Post to a set of channels by name. Channels that cannot be found are skipped.
 async function postDiscord(env, config, channelKeys, payload, { ping = true } = {}) {
   if (!config || config.enabled === false) return 0;
   let sent = 0;
   for (const key of channelKeys) {
-    const id = config[BOT_CHANNEL_FIELDS[key]];
+    const id = await resolveBotChannel(env, config, key);
     if (!id) continue;
-    let body = payload;
-    if (ping && !payload.content) {
-      const role = await discordPingRole(env, config, id);
-      if (role) body = { ...payload, content: "<@&" + role + ">", allowed_mentions: { parse: ["roles"] } };
-    }
-    const result = await discordSend(env, id, body);
+    const result = await sendWithPing(env, config, id, payload, ping);
     if (result.ok) sent += 1;
   }
   return sent;
@@ -783,6 +845,73 @@ function libraryPayload(env, config, games) {
       },
     ],
   };
+}
+
+// ---- Website update digest -------------------------------------------------
+// One short summary instead of many posts: the bot posts it when enough games
+// changed since the last digest, or when an admin asks for it.
+const DIGEST_DAYS = 7;
+const DIGEST_MIN_CHANGES = 3;
+
+function siteDigestPayload(env, config, added, changed, days) {
+  const pageLink = (game) =>
+    "• **" + clip(game.title || "Untitled", 120) + "**" +
+    (game.version ? " — `" + clip(game.version, 60) + "`" : "") +
+    " — [page](" + siteBase(env) + "/games/" + encodeURIComponent(game.id || "") + ")";
+  const total = added.length + changed.length;
+  const list = (rows) => clip(rows.slice(0, 10).map(pageLink).join("\n"), 1024);
+  const fields = [];
+  if (added.length) fields.push({ name: "🆕 New games (" + added.length + ")", value: list(added) });
+  if (changed.length) fields.push({ name: "🔄 Updated games (" + changed.length + ")", value: list(changed) });
+  return {
+    embeds: [
+      {
+        author: botAuthor(config),
+        title: clip("📦 Website update — " + total + (total === 1 ? " change" : " changes"), 256),
+        url: siteBase(env) + "/",
+        description: clip("Here is everything that changed on the site in the last " + days + " days.", 4000),
+        color: 0x8b5cf6,
+        fields,
+        footer: botFooter(config, "Website update"),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+async function postSiteDigest(env, { force = false } = {}) {
+  const config = await readBotConfig(env);
+  if (!wantsEvent(config, "updates", "Digest")) {
+    return { ok: false, skipped: true, detail: "The Digest event is turned off for the updates channel." };
+  }
+  const days = Number(config.digest_days) > 0 ? Number(config.digest_days) : DIGEST_DAYS;
+  const min = Number(config.digest_min_changes) > 0 ? Number(config.digest_min_changes) : DIGEST_MIN_CHANGES;
+  const windowStart = new Date(Date.now() - days * 86400000).toISOString();
+  const lastRaw = env.SESSIONS ? await env.SESSIONS.get("bot:digest:last") : null;
+  const since = lastRaw && Date.parse(lastRaw) > Date.parse(windowStart) ? lastRaw : windowStart;
+
+  const games = await listEntities(env, "Game");
+  const live = games.filter((game) => game && game.status !== "Draft" && game.status !== "Archived");
+  const added = live.filter((game) => String(game.created_date || "") > since);
+  const changed = live.filter((game) => String(game.updated_date || "") > since && !added.includes(game));
+  const total = added.length + changed.length;
+
+  if (!force && total < min) {
+    return {
+      ok: true,
+      skipped: true,
+      changes: total,
+      detail: "Only " + total + (total === 1 ? " change" : " changes") + " since the last digest. The bot posts a digest when " + min + " or more change.",
+    };
+  }
+  if (!total) return { ok: false, skipped: true, changes: 0, detail: "Nothing changed, so there is no digest to post." };
+
+  const channelId = await resolveBotChannel(env, config, "updates");
+  if (!channelId) return { ok: false, detail: "The updates channel was not found. Paste its id in the bot settings." };
+  const result = await sendWithPing(env, config, channelId, siteDigestPayload(env, config, added, changed, days), true);
+  if (!result.ok) return result;
+  if (env.SESSIONS) await env.SESSIONS.put("bot:digest:last", new Date().toISOString());
+  return { ok: true, detail: result.detail, changes: total, channel_id: channelId };
 }
 
 function manualPayload(config, message, imageUrl) {
@@ -1064,7 +1193,9 @@ export default {
         const channel = String(body.channel || "");
         if (!BOT_CHANNEL_FIELDS[channel]) return json({ error: "Unknown bot channel." }, 400, headers);
         const config = await readBotConfig(env);
-        const result = await discordSend(env, config[BOT_CHANNEL_FIELDS[channel]], {
+        const target = await resolveBotChannel(env, config, channel);
+        if (!target) return json({ error: "No channel is set for " + channel + ". Paste its id in the bot settings." }, 400, headers);
+        const result = await discordSend(env, target, {
           content: "Bot test from " + (config.bot_name || BOT_NAME) + " — this channel is connected.",
         });
         if (!result.ok) return json({ error: result.detail }, 502, headers);
@@ -1081,7 +1212,9 @@ export default {
         if (!message) return json({ error: "Type a message to send." }, 400, headers);
         if (message.length > 3800) return json({ error: "The message is too long. Keep it under 3800 characters." }, 400, headers);
         const config = await readBotConfig(env);
-        const result = await discordSend(env, config[BOT_CHANNEL_FIELDS[channel]], manualPayload(config, message, body.image_url));
+        const target = await resolveBotChannel(env, config, channel);
+        if (!target) return json({ error: "No channel is set for " + channel + ". Paste its id in the bot settings." }, 400, headers);
+        const result = await discordSend(env, target, manualPayload(config, message, body.image_url));
         if (!result.ok) return json({ error: result.detail }, 502, headers);
         return json({ ok: true, detail: result.detail, channel, messages: 1 }, 200, headers);
       }
@@ -1098,9 +1231,20 @@ export default {
           .sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")))
           .slice(0, 10);
         if (!games.length) return json({ error: "The library is empty, so there is nothing to write about yet." }, 400, headers);
-        const result = await discordSend(env, config[BOT_CHANNEL_FIELDS[channel]], libraryPayload(env, config, games));
+        const target = await resolveBotChannel(env, config, channel);
+        if (!target) return json({ error: "No channel is set for " + channel + ". Paste its id in the bot settings." }, 400, headers);
+        const result = await discordSend(env, target, libraryPayload(env, config, games));
         if (!result.ok) return json({ error: result.detail }, 502, headers);
         return json({ ok: true, detail: result.detail, channel, messages: 1 }, 200, headers);
+      }
+
+      if (url.pathname === "/api/bot/digest" && request.method === "POST") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const body = await request.json().catch(() => ({}));
+        const result = await postSiteDigest(env, { force: body.force !== false });
+        if (!result.ok) return json({ error: result.detail, ...result }, result.skipped ? 400 : 502, headers);
+        return json(result, 200, headers);
       }
 
       if (url.pathname === "/api/auth/me" && request.method === "GET") {
@@ -1616,5 +1760,18 @@ export default {
     } catch (error) {
       return json({ error: error?.message || "Unexpected API error." }, 500, headers);
     }
+  },
+
+  // Once a day: post one website update digest when enough has changed.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      (async () => {
+        try {
+          await postSiteDigest(env);
+        } catch {
+          // The next daily run tries again.
+        }
+      })()
+    );
   },
 };

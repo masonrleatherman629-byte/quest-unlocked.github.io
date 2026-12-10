@@ -39,6 +39,14 @@ GitHub Pages hosts the frontend. This Worker handles Google sign-in and secure w
 
 With the token saved, the bot posts new games, game updates (a build or download change), new requests and request status changes on its own. The panel's **Test bot**, **Send** and **Auto-write & send** buttons use the same token.
 
+If a channel id is left empty, the bot looks the channel up by name in the servers it is in (`updates`, `new-games`, `leaks`, `requests`, `approved-requests`, `refused-requests`, `deleted-requests`). A saved id always wins.
+
+The bot needs **View Channel** and **Send Messages** in each of those channels. Channels that deny `@everyone` must also allow the bot's role, or the post fails with "Missing Permissions".
+
+### Website update digest
+
+Once a day (18:00 UTC, the cron in `wrangler.toml`) the bot looks at the games added or changed in the last 7 days. When 3 or more changed, it posts one summary embed to the updates channel instead of many posts, and tags the ping role. It posts again only after new changes. `digest_days` and `digest_min_changes` in `BotConfig` change the window and the minimum; the `Digest` update event turns it off.
+
 ## API routes
 
 - `GET /api/health` — health check.
@@ -54,6 +62,7 @@ With the token saved, the bot posts new games, game updates (a build or download
 - `POST /api/bot/test` — admin-only; posts a test line to the chosen channel.
 - `POST /api/bot/message` — admin-only; posts a written message (optional image) to the chosen channel.
 - `POST /api/bot/auto` — admin-only; builds a post from the newest games and sends it.
+- `POST /api/bot/digest` — admin-only; posts the website update digest now (`{"force": false}` to respect the minimum).
 - `DELETE /api/storage/file?path=...` — admin-only delete.
 
 ## Important limitations

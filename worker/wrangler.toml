@@ -26,3 +26,7 @@ run_worker_first = ["/api/*"]
 
 [cache]
 enabled = true
+
+# Once a day at 18:00 UTC: post the website update digest when enough changed.
+[triggers]
+crons = ["0 18 * * *"]
