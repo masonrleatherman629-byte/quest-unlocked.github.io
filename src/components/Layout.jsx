@@ -79,7 +79,9 @@ export default function Layout({ children }) {
         root.style.setProperty("--ring", accent);
         root.style.setProperty("--sidebar-primary", accent);
       }
-    } catch {}
+    } catch {
+      // The stored theme is unreadable; keep the default colors.
+    }
   }, []);
 
   return (

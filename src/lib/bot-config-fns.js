@@ -24,7 +24,6 @@ const requireAdmin = async () => {
   return user;
 };
 const readConfig = async () => (await apiFetch("/api/entities/BotConfig?limit=1")).items?.[0] || null;
-const botUnavailable = () => { throw new Error("Discord bot actions are not connected to the Cloudflare Worker yet. The settings can be saved, but sending and testing messages are not available."); };
 
 export async function getBotConfig() {
   const user = await me();
@@ -33,7 +32,7 @@ export async function getBotConfig() {
 }
 export async function getBotIdentity() {
   await requireAdmin();
-  return { ok: false, detail: "Discord bot credentials have not been connected to the Worker." };
+  return apiFetch("/api/bot/identity");
 }
 export async function saveBotConfig(arg) {
   await requireAdmin();
@@ -42,7 +41,22 @@ export async function saveBotConfig(arg) {
   if (existing) return (await apiFetch("/api/entities/BotConfig/" + encodeURIComponent(existing.id), { method: "PUT", body: JSON.stringify(fields) })).item;
   return (await apiFetch("/api/entities/BotConfig", { method: "POST", body: JSON.stringify(fields) })).item;
 }
-export async function autoPostBotMessage() { await requireAdmin(); return botUnavailable(); }
-export async function announceAddedGames() { await requireAdmin(); return { sent: 0, disabled: true, detail: "Discord bot credentials are not connected." }; }
-export async function testBotWebhook() { await requireAdmin(); return botUnavailable(); }
-export async function sendBotMessage() { await requireAdmin(); return botUnavailable(); }
+export async function autoPostBotMessage(arg) {
+  await requireAdmin();
+  const { channel } = dataOf(arg);
+  return apiFetch("/api/bot/auto", { method: "POST", body: JSON.stringify({ channel }) });
+}
+export async function announceAddedGames() {
+  await requireAdmin();
+  return apiFetch("/api/bot/auto", { method: "POST", body: JSON.stringify({ channel: "new_games" }) });
+}
+export async function testBotWebhook(arg) {
+  await requireAdmin();
+  const { channel } = dataOf(arg);
+  return apiFetch("/api/bot/test", { method: "POST", body: JSON.stringify({ channel }) });
+}
+export async function sendBotMessage(arg) {
+  await requireAdmin();
+  const { channel, message, image_url: imageUrl } = dataOf(arg);
+  return apiFetch("/api/bot/message", { method: "POST", body: JSON.stringify({ channel, message, image_url: imageUrl }) });
+}

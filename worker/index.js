@@ -360,7 +360,9 @@ async function listEntities(env, name) {
         ids = stored.ids;
         manifest = stored;
       }
-    } catch {}
+    } catch {
+      // An unreadable index is rebuilt from KV below.
+    }
   }
 
   const refreshDue = !ids || !manifest?.refresh_after || Date.now() >= manifest.refresh_after;
@@ -488,6 +490,381 @@ function matchesFilter(row, filter) {
   });
 }
 
+// ---- Discord bot ----------------------------------------------------------
+// The bot posts with its own token, kept as a Worker secret. One BotConfig
+// record decides which event reaches which channel.
+const DISCORD_API = "https://discord.com/api/v10";
+const DISCORD_INVITE_PERMISSIONS = "216064";
+const DISCORD_ROLE_NAMES = ["vrgamesping", "vrgames", "vr", "updateping", "update ping"];
+const BOT_NAME = "Quest Unlocked";
+const BOT_AVATAR = "https://media.db.com/images/public/6afdd17d5897428569d3106f/839e25a01_generated_image.png";
+
+const BOT_CHANNEL_FIELDS = {
+  updates: "updates_channel_id",
+  leaks: "leaks_channel_id",
+  new_games: "new_games_channel_id",
+  requests: "requests_channel_id",
+  refused_requests: "refused_requests_channel_id",
+  approved_requests: "approved_requests_channel_id",
+  deleted_requests: "deleted_requests_channel_id",
+};
+
+const BOT_DEFAULTS = {
+  enabled: true,
+  bot_name: BOT_NAME,
+  bot_avatar_url: BOT_AVATAR,
+  include_image: true,
+  ping_role: true,
+  updates_channel_id: "",
+  new_games_channel_id: "",
+  leaks_channel_id: "",
+  requests_channel_id: "",
+  refused_requests_channel_id: "",
+  approved_requests_channel_id: "",
+  deleted_requests_channel_id: "",
+  updates_events: ["Game update", "Digest", "Site online"],
+  leaks_events: ["New game", "Game update"],
+};
+
+async function readBotConfig(env) {
+  try {
+    const rows = await listEntities(env, "BotConfig");
+    const saved = rows
+      .filter(Boolean)
+      .sort((a, b) => String(b.updated_date || "").localeCompare(String(a.updated_date || "")))[0];
+    return { ...BOT_DEFAULTS, ...(saved || {}) };
+  } catch {
+    return { ...BOT_DEFAULTS };
+  }
+}
+
+const siteBase = (env) => (env.SITE_URL || "https://quest-unlocked.github.io").replace(/\/+$/, "");
+const httpUrl = (value) => (/^https?:\/\//i.test(String(value || "").trim()) ? String(value).trim() : "");
+const clip = (value, max) => (value ? String(value).slice(0, max) : value);
+const botAuthor = (config) => ({
+  name: clip(config.bot_name || BOT_NAME, 256),
+  icon_url: httpUrl(config.bot_avatar_url) || undefined,
+});
+const botFooter = (config, label) => ({
+  text: `${clip(config.bot_name || BOT_NAME, 200)} • ${label}`,
+  icon_url: httpUrl(config.bot_avatar_url) || undefined,
+});
+
+// One message through the bot's own token. Discord's answer is kept so a wrong
+// token, a wrong channel id and a missing permission read differently.
+async function discordSend(env, channelId, payload) {
+  const token = env.DISCORD_BOT_TOKEN || "";
+  if (!token) {
+    return { ok: false, detail: "No bot token is saved. Add DISCORD_BOT_TOKEN as a Worker secret: npx wrangler secret put DISCORD_BOT_TOKEN" };
+  }
+  if (!channelId) {
+    return { ok: false, detail: "This channel has no id saved yet. Paste the channel id in the bot settings." };
+  }
+  try {
+    const response = await fetch(DISCORD_API + "/channels/" + encodeURIComponent(channelId) + "/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bot " + token },
+      body: JSON.stringify(payload),
+    });
+    if (response.ok) return { ok: true, detail: "Discord accepted the message." };
+    const text = await response.text().catch(() => "");
+    const hint = response.status === 401
+      ? " The bot token is wrong."
+      : response.status === 403
+        ? " The bot is not allowed to post in that channel."
+        : response.status === 404
+          ? " The channel id is wrong, or the bot is not in that server."
+          : "";
+    return { ok: false, detail: "Discord answered " + response.status + "." + hint + (text ? " " + text.slice(0, 160) : "") };
+  } catch (error) {
+    return { ok: false, detail: "Discord could not be reached (" + (error?.message || error) + ")." };
+  }
+}
+
+const roleKey = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// The role an announcement tags. The saved id wins while it still belongs to the
+// channel's server; otherwise the role is looked up by name there.
+async function discordPingRole(env, config, channelId) {
+  if (config.ping_role === false) return "";
+  const saved = env.DISCORD_PING_ROLE_ID || "";
+  const token = env.DISCORD_BOT_TOKEN || "";
+  if (!token || !channelId) return saved;
+  const auth = { authorization: "Bot " + token };
+  try {
+    const channel = await fetch(DISCORD_API + "/channels/" + encodeURIComponent(channelId), { headers: auth });
+    if (!channel.ok) return saved;
+    const { guild_id: guildId } = await channel.json();
+    if (!guildId) return saved;
+    const rolesResponse = await fetch(DISCORD_API + "/guilds/" + encodeURIComponent(guildId) + "/roles", { headers: auth });
+    if (!rolesResponse.ok) return saved;
+    const roles = await rolesResponse.json();
+    if (!Array.isArray(roles)) return saved;
+    if (saved && roles.some((role) => role.id === saved)) return saved;
+    for (const name of DISCORD_ROLE_NAMES) {
+      const match = roles.find((role) => roleKey(role.name) === roleKey(name));
+      if (match) return match.id;
+    }
+    return saved;
+  } catch {
+    return saved;
+  }
+}
+
+// Post to a set of channels by name. Only channels with a saved id are used.
+async function postDiscord(env, config, channelKeys, payload, { ping = true } = {}) {
+  if (!config || config.enabled === false) return 0;
+  let sent = 0;
+  for (const key of channelKeys) {
+    const id = config[BOT_CHANNEL_FIELDS[key]];
+    if (!id) continue;
+    let body = payload;
+    if (ping && !payload.content) {
+      const role = await discordPingRole(env, config, id);
+      if (role) body = { ...payload, content: "<@&" + role + ">", allowed_mentions: { parse: ["roles"] } };
+    }
+    const result = await discordSend(env, id, body);
+    if (result.ok) sent += 1;
+  }
+  return sent;
+}
+
+const wantsEvent = (config, channel, event) => (config[`${channel}_events`] || []).includes(event);
+
+function newGamePayload(env, config, game) {
+  const pageUrl = siteBase(env) + "/games/" + encodeURIComponent(game.id || "");
+  const mirror = (game.mirrors || []).find(
+    (item) => /gofile/i.test(item?.label || "") || /gofile/i.test(item?.url || "")
+  );
+  const download = httpUrl(mirror?.url) || httpUrl(game.download_url);
+  const links = download
+    ? "[Download here](" + download + ")"
+    : "Visit the [game page](" + pageUrl + ") for download links.";
+  return {
+    embeds: [
+      {
+        author: botAuthor(config),
+        title: "🎮 New Game Added!",
+        url: pageUrl,
+        description: `**${clip(game.title || "A new game", 250)}** has just been added to our collection! Visit the game page to learn more. ✨`,
+        color: 0x23a559,
+        fields: [
+          {
+            name: "📋 Game Information",
+            value: clip(
+              `🎯 Genres: ${(game.genres || []).join(", ") || "Not specified"}\n🧑‍💻 Developer: ${game.developer || "Not specified"}`,
+              1024
+            ),
+            inline: true,
+          },
+          { name: "💿 Version", value: clip(game.version ? "Build " + game.version : "Not specified", 1024), inline: true },
+          { name: "🌐 Links", value: clip(links, 1024), inline: true },
+        ],
+        footer: botFooter(config, "New Game Alert"),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+function gameUpdatePayload(env, config, game, changed = []) {
+  const pageUrl = siteBase(env) + "/games/" + encodeURIComponent(game.id || "");
+  return {
+    embeds: [
+      {
+        author: botAuthor(config),
+        title: "🔄 Game Updated",
+        url: pageUrl,
+        description: `**${clip(game.title || "A game", 250)}** has been updated. What's fresh on ${clip(config.bot_name || BOT_NAME, 100)} today.`,
+        color: 0x00a8fc,
+        fields: [
+          {
+            name: "📋 Game Information",
+            value: clip(`🧑‍💻 Developer: ${game.developer || "Not specified"}\n💿 Version: ${game.version ? "Build " + game.version : "Not specified"}`, 1024),
+            inline: true,
+          },
+          { name: "🌐 Links", value: clip(`Visit the [game page](${pageUrl}) for download links.`, 1024), inline: true },
+          ...(changed.length ? [{ name: "✏️ What Changed", value: clip(changed.join(", "), 1024), inline: false }] : []),
+        ],
+        footer: botFooter(config, "Updates"),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+// A store link pasted into a request's details, shown as the "Store Page" line.
+const storeLink = (request) => String(request?.details || "").match(/https?:\/\/[^\s)]+/i)?.[0] || "";
+
+function requestGameInfo(request) {
+  const store = storeLink(request);
+  return clip(
+    `Title: ${request.title || "Unknown"}\nRequested By: ${request.requester_name || "Unknown"}${store ? `\nStore Page: [View store](${store})` : ""}`,
+    1024
+  );
+}
+
+function newRequestPayload(env, config, request) {
+  const store = storeLink(request);
+  return {
+    embeds: [
+      {
+        author: botAuthor(config),
+        title: "🕹️ New Game Request 🕹️",
+        url: siteBase(env) + "/requests",
+        description: clip(
+          `A New Adventure Awaits! ✨\n**${clip(request.title, 250)}** has entered the arena! Your support can make this dream a reality.`,
+          4000
+        ),
+        color: 0x00a8fc,
+        fields: [
+          { name: "🎮 Game Information", value: clip(`Title: ${request.title || "Unknown"}${store ? `\nStore Page: [View store](${store})` : ""}`, 1024) },
+          { name: "👤 Request Details", value: clip(`Submitted By: ${request.requester_name || "Unknown"}\nRequest ID: ${(request.id || "").slice(-8) || "—"}`, 1024), inline: true },
+          { name: "📊 Status", value: "Status: Awaiting review", inline: true },
+        ],
+        footer: botFooter(config, "Game Request System"),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+const REQUEST_KINDS = {
+  approved: { label: "Request Approved", color: 0x23a559, icon: "🎉", status: "Approved" },
+  refused: { label: "Request Refused", color: 0xed4245, icon: "💔", status: "Rejected" },
+  deleted: { label: "Request Deleted", color: 0x64748b, icon: "🗑️", status: "Deleted" },
+};
+
+function requestStatusPayload(env, config, kind, request) {
+  const meta = REQUEST_KINDS[kind];
+  const description = kind === "approved"
+    ? "🎉 The community united, and this request has been **approved**! The game is being added to the library. 🌟"
+    : kind === "refused"
+      ? "Request Update 💔\nThis request did not meet our current requirements. It stays visible with its reason, and the game can be requested again later."
+      : "🗑️ Request Removed 🗑️\nThis game request has been removed from our system. Questions? Our moderators are here to help! 💫";
+  return {
+    embeds: [
+      {
+        author: botAuthor(config),
+        title: clip(`${meta.icon} Status Update: ${request.title || "Request"} ${meta.icon}`, 256),
+        url: siteBase(env) + "/requests",
+        description: clip(description, 4000),
+        color: meta.color,
+        fields: [
+          { name: "📊 Final Status", value: `Final Status: **${meta.status}**` },
+          { name: "🎮 Game Information", value: requestGameInfo(request) },
+        ],
+        footer: botFooter(config, "Status: " + meta.status),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+// A post built from the newest games, for the panel's one-click Auto-write.
+function libraryPayload(env, config, games) {
+  const list = (games || []).filter(Boolean).slice(0, 10);
+  const lines = list.map((game) => {
+    const download = httpUrl(game.download_url);
+    return "• **" + clip(game.title || "Untitled", 120) + "**" + (game.version ? " — `" + game.version + "`" : "") + (download ? " — [download](" + download + ")" : "");
+  });
+  const cover = list.map((game) => httpUrl(game.image_url)).find(Boolean);
+  return {
+    embeds: [
+      {
+        author: botAuthor(config),
+        title: list.length === 1 ? "A new build on the site" : "The " + list.length + " newest builds on the site",
+        url: siteBase(env) + "/",
+        description: clip("Fresh from the library:\n\n" + lines.join("\n"), 4000),
+        color: 0x23a559,
+        image: cover ? { url: cover } : undefined,
+        footer: botFooter(config, "New Game Alert"),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+function manualPayload(config, message, imageUrl) {
+  const text = String(message || "").slice(0, 3800);
+  const image = httpUrl(imageUrl);
+  if (!image && text.length <= 1900) return { content: text };
+  return {
+    embeds: [
+      {
+        author: botAuthor(config),
+        description: text,
+        color: 0x00a8fc,
+        image: image ? { url: image } : undefined,
+        footer: botFooter(config, "Announcement"),
+        timestamp: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+async function readBotIdentity(env) {
+  const token = env.DISCORD_BOT_TOKEN || "";
+  if (!token) return { ok: false, detail: "No bot token is saved. Add DISCORD_BOT_TOKEN as a Worker secret: npx wrangler secret put DISCORD_BOT_TOKEN" };
+  try {
+    const response = await fetch(DISCORD_API + "/users/@me", { headers: { authorization: "Bot " + token } });
+    if (!response.ok) {
+      return { ok: false, detail: "Discord answered " + response.status + " for this token." + (response.status === 401 ? " The token is wrong." : "") };
+    }
+    const bot = await response.json();
+    return {
+      ok: true,
+      id: bot.id,
+      username: bot.username,
+      invite_url: "https://discord.com/oauth2/authorize?client_id=" + bot.id + "&scope=bot&permissions=" + DISCORD_INVITE_PERMISSIONS,
+    };
+  } catch (error) {
+    return { ok: false, detail: "Discord could not be reached (" + (error?.message || error) + ")." };
+  }
+}
+
+// Best-effort announcements. They never block or fail the request that caused them.
+async function announceNewGame(env, game) {
+  if (!game || game.status === "Draft" || game.status === "Archived") return;
+  const config = await readBotConfig(env);
+  const channels = ["new_games"];
+  if (wantsEvent(config, "leaks", "New game")) channels.push("leaks");
+  await postDiscord(env, config, channels, newGamePayload(env, config, game), { ping: true });
+}
+
+async function announceGameUpdate(env, previous, next) {
+  if (!next || next.status === "Draft" || next.status === "Archived") return;
+  const changed = [];
+  if ((previous?.version || "") !== (next.version || "")) changed.push(next.version ? "build " + next.version : "build removed");
+  if (JSON.stringify(previous?.mirrors || []) !== JSON.stringify(next.mirrors || [])) changed.push("download links");
+  if ((previous?.download_url || "") !== (next.download_url || "")) changed.push("main download");
+  if (!changed.length) return;
+  const config = await readBotConfig(env);
+  const channels = [];
+  if (wantsEvent(config, "updates", "Game update")) channels.push("updates");
+  if (wantsEvent(config, "leaks", "Game update")) channels.push("leaks");
+  await postDiscord(env, config, channels, gameUpdatePayload(env, config, next, changed), { ping: true });
+}
+
+async function announceNewRequest(env, request) {
+  if (!request) return;
+  const config = await readBotConfig(env);
+  await postDiscord(env, config, ["requests"], newRequestPayload(env, config, request), { ping: false });
+}
+
+async function announceRequestStatus(env, request, status) {
+  const kind = status === "Shipped" ? "approved" : status === "Declined" ? "refused" : "";
+  if (!request || !kind) return;
+  const config = await readBotConfig(env);
+  await postDiscord(env, config, [kind + "_requests"], requestStatusPayload(env, config, kind, request), { ping: false });
+}
+
+async function announceRequestDeleted(env, request) {
+  if (!request) return;
+  const config = await readBotConfig(env);
+  await postDiscord(env, config, ["deleted_requests"], requestStatusPayload(env, config, "deleted", request), { ping: false });
+}
+
 function storageRepo(env) {
   if (!env.GH_STORAGE_REPO || !/^[^/]+\/[^/]+$/.test(env.GH_STORAGE_REPO)) throw new Error("GH_STORAGE_REPO is not configured.");
   return env.GH_STORAGE_REPO;
@@ -511,7 +888,9 @@ export default {
             await env.SESSIONS.get("health:probe");
             database = true;
           }
-        } catch {}
+        } catch {
+          // The health answer already reports database: false.
+        }
         return json({ ok: true, database, service: "quest-unlocked-api", checked_at: new Date().toISOString() }, 200, headers);
       }
 
@@ -672,6 +1051,58 @@ export default {
         return json({ ok: true }, 200, headers);
       }
 
+      if (url.pathname === "/api/bot/identity" && request.method === "GET") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        return json(await readBotIdentity(env), 200, headers);
+      }
+
+      if (url.pathname === "/api/bot/test" && request.method === "POST") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const body = await request.json().catch(() => ({}));
+        const channel = String(body.channel || "");
+        if (!BOT_CHANNEL_FIELDS[channel]) return json({ error: "Unknown bot channel." }, 400, headers);
+        const config = await readBotConfig(env);
+        const result = await discordSend(env, config[BOT_CHANNEL_FIELDS[channel]], {
+          content: "Bot test from " + (config.bot_name || BOT_NAME) + " — this channel is connected.",
+        });
+        if (!result.ok) return json({ error: result.detail }, 502, headers);
+        return json({ ok: true, detail: result.detail, channel }, 200, headers);
+      }
+
+      if (url.pathname === "/api/bot/message" && request.method === "POST") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const body = await request.json().catch(() => ({}));
+        const channel = String(body.channel || "");
+        if (!BOT_CHANNEL_FIELDS[channel]) return json({ error: "Unknown bot channel." }, 400, headers);
+        const message = String(body.message || "").trim();
+        if (!message) return json({ error: "Type a message to send." }, 400, headers);
+        if (message.length > 3800) return json({ error: "The message is too long. Keep it under 3800 characters." }, 400, headers);
+        const config = await readBotConfig(env);
+        const result = await discordSend(env, config[BOT_CHANNEL_FIELDS[channel]], manualPayload(config, message, body.image_url));
+        if (!result.ok) return json({ error: result.detail }, 502, headers);
+        return json({ ok: true, detail: result.detail, channel, messages: 1 }, 200, headers);
+      }
+
+      if (url.pathname === "/api/bot/auto" && request.method === "POST") {
+        const auth = await requireUser(request, env, true);
+        if (auth.error) return auth.error;
+        const body = await request.json().catch(() => ({}));
+        const channel = String(body.channel || "updates");
+        if (!BOT_CHANNEL_FIELDS[channel]) return json({ error: "Unknown bot channel." }, 400, headers);
+        const config = await readBotConfig(env);
+        const games = (await listEntities(env, "Game"))
+          .filter((game) => game && game.status !== "Draft" && game.status !== "Archived")
+          .sort((a, b) => String(b.created_date || "").localeCompare(String(a.created_date || "")))
+          .slice(0, 10);
+        if (!games.length) return json({ error: "The library is empty, so there is nothing to write about yet." }, 400, headers);
+        const result = await discordSend(env, config[BOT_CHANNEL_FIELDS[channel]], libraryPayload(env, config, games));
+        if (!result.ok) return json({ error: result.detail }, 502, headers);
+        return json({ ok: true, detail: result.detail, channel, messages: 1 }, 200, headers);
+      }
+
       if (url.pathname === "/api/auth/me" && request.method === "GET") {
         return json({ user: await currentUser(request, env) }, 200, headers);
       }
@@ -720,7 +1151,7 @@ export default {
           const html = await fetchImportHtml(target.toString());
           const raw = html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
           let listing = {};
-          if (raw) { try { const parsed = JSON.parse(raw); listing = parsed["@graph"]?.[0] || parsed; } catch {} }
+          if (raw) { try { const parsed = JSON.parse(raw); listing = parsed["@graph"]?.[0] || parsed; } catch { /* not JSON-LD */ } }
           const offers = Array.isArray(listing.offers) ? listing.offers : listing.offers ? [listing.offers] : [];
           const modes = (Array.isArray(listing.playMode) ? listing.playMode : [listing.playMode]).filter(Boolean).map(String);
           const images = (Array.isArray(listing.image) ? listing.image : [listing.image]).filter((v) => typeof v === "string" && v);
@@ -830,6 +1261,8 @@ export default {
           await env.SESSIONS.put(entityKey(name, recordId), JSON.stringify(row));
           await updateEntityIndex(env, name, { add: [recordId] });
           await purgePublicEntityCache(ctx, name);
+          if (name === "Game") ctx.waitUntil(announceNewGame(env, row).catch(() => {}));
+          if (name === "GameRequest") ctx.waitUntil(announceNewRequest(env, row).catch(() => {}));
           return json({ item: row }, 201, headers);
         }
         if (request.method === "PUT" && id) {
@@ -876,6 +1309,10 @@ export default {
           if (name === "User" && patch.role !== undefined) row.admin = patch.role === "admin";
           await env.SESSIONS.put(entityKey(name, id), JSON.stringify(row));
           await purgePublicEntityCache(ctx, name);
+          if (name === "Game") ctx.waitUntil(announceGameUpdate(env, existing, row).catch(() => {}));
+          if (name === "GameRequest" && row.status !== existing.status) {
+            ctx.waitUntil(announceRequestStatus(env, row, row.status).catch(() => {}));
+          }
           // Keep all active sessions in sync with profile and role changes.
           if (name === "User") {
             const sessionFields = ["name", "display_name", "avatar_url", "discord_username", "discord_name", "discord_avatar_url", "play_languages", "role", "admin", "status"];
@@ -893,7 +1330,9 @@ export default {
                     }
                     await env.SESSIONS.put(key.name, JSON.stringify(session), { expirationTtl: SESSION_TTL });
                   }
-                } catch {}
+                } catch {
+                  // A damaged session record is left as it is.
+                }
               }
               cursor = page.list_complete ? undefined : page.cursor;
             } while (cursor);
@@ -907,6 +1346,7 @@ export default {
           await env.SESSIONS.delete(entityKey(name, id));
           await updateEntityIndex(env, name, { remove: [id] });
           await purgePublicEntityCache(ctx, name);
+          if (name === "GameRequest") ctx.waitUntil(announceRequestDeleted(env, existing).catch(() => {}));
           return json({ ok: true }, 200, headers);
         }
         return json({ error: "Method not allowed." }, 405, headers);
@@ -953,7 +1393,7 @@ export default {
           await upstream.body?.cancel();
           if (location) {
             let redirected;
-            try { redirected = new URL(location, target); } catch {}
+            try { redirected = new URL(location, target); } catch { /* invalid redirect */ }
             if (redirected && redirected.protocol === "https:" && !redirected.username && !redirected.password) {
               try {
                 upstream = await fetch(redirected.toString(), {
@@ -1146,7 +1586,7 @@ export default {
         if (!path || typeof body.content !== "string" || body.content.length > 500000) return json({ error: "Invalid file path or content (max 500 KB text)." }, 400, headers);
         const repo = storageRepo(env);
         let sha;
-        try { sha = (await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env)).sha; } catch {}
+        try { sha = (await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env)).sha; } catch { /* new file */ }
         const result = await github("/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), env, {
           method: "PUT",
           headers: { "content-type": "application/json" },

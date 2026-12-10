@@ -26,7 +26,18 @@ GitHub Pages hosts the frontend. This Worker handles Google sign-in and secure w
    - `GOOGLE_CLIENT_SECRET`
    - `GOOGLE_CALLBACK_URL` (exact callback URL above)
    - `GH_STORAGE_TOKEN`
+   - `DISCORD_BOT_TOKEN` (for the site's Discord bot)
 5. Set the GitHub Pages repository variable `VITE_API_BASE` to the Worker base URL, e.g. `https://YOUR-WORKER.workers.dev`, then rerun the Pages workflow.
+
+## Discord bot
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application, then a bot for it. Copy the bot token.
+2. Save the token as a Worker secret: `npx wrangler secret put DISCORD_BOT_TOKEN`.
+3. Open **Manage → More** on the site. The panel shows an **Add the bot to your server** button built from the saved token. Use it to invite the bot with the needed permissions (view channels, send messages, embed links, read history, mention roles).
+4. Paste each channel id (right-click a channel → Copy Channel ID) in the bot settings and tick which events go where.
+5. Optional: `npx wrangler secret put DISCORD_PING_ROLE_ID` with the id of the role to tag. If it is missing, the bot looks the role up by name (`vrgamesping`, `vrgames`, `vr`, `updateping`).
+
+With the token saved, the bot posts new games, game updates (a build or download change), new requests and request status changes on its own. The panel's **Test bot**, **Send** and **Auto-write & send** buttons use the same token.
 
 ## API routes
 
@@ -39,6 +50,10 @@ GitHub Pages hosts the frontend. This Worker handles Google sign-in and secure w
 - `GET /api/files/uploads/...` — public download endpoint; no sign-in required.
 - `GET /api/storage/files?path=uploads` — admin-only directory listing.
 - `PUT /api/storage/file` — admin-only text-file create/update.
+- `GET /api/bot/identity` — admin-only; the saved bot's name and invite link.
+- `POST /api/bot/test` — admin-only; posts a test line to the chosen channel.
+- `POST /api/bot/message` — admin-only; posts a written message (optional image) to the chosen channel.
+- `POST /api/bot/auto` — admin-only; builds a post from the newest games and sends it.
 - `DELETE /api/storage/file?path=...` — admin-only delete.
 
 ## Important limitations
