@@ -48,6 +48,46 @@ function hexToHsl(hex) {
   return Math.round(h * 360) + " " + Math.round(s * 100) + "% " + Math.round(l * 100) + "%";
 }
 
+// A theme can add a little extra styling, not just colours. Blade copies the
+// old Xbox 360 dashboard: an orange top bar and pale glass panels.
+const THEME_SKINS = {
+  blade: `
+html[data-theme-skin="blade"] header {
+  background: linear-gradient(180deg, #d9662f 0%, #b8430f 88%);
+  border-bottom-color: rgba(255, 214, 180, 0.45);
+  box-shadow: 0 10px 26px rgba(122, 42, 10, 0.3);
+}
+html[data-theme-skin="blade"] header a,
+html[data-theme-skin="blade"] header span,
+html[data-theme-skin="blade"] header nav,
+html[data-theme-skin="blade"] header button {
+  color: #fff6ef;
+}
+html[data-theme-skin="blade"] header button.bg-primary,
+html[data-theme-skin="blade"] header a.bg-primary {
+  color: #24170f;
+}
+`,
+};
+
+function applyThemeSkin(skin) {
+  const root = document.documentElement;
+  const css = THEME_SKINS[skin] || "";
+  let style = document.getElementById("qu-theme-skin");
+  if (!css) {
+    if (style) style.remove();
+    delete root.dataset.themeSkin;
+    return;
+  }
+  root.dataset.themeSkin = skin;
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "qu-theme-skin";
+    document.head.appendChild(style);
+  }
+  style.textContent = css;
+}
+
 // Move a "h s% l%" color up or down, for text that must stay readable.
 function shiftHsl(hsl, lightDelta, saturationDelta = 0) {
   if (!hsl) return null;
@@ -86,6 +126,7 @@ export default function Layout({ children }) {
     try {
       const theme = JSON.parse(localStorage.getItem("qu-site-theme") || "null");
       const root = document.documentElement;
+      applyThemeSkin(theme?.skin);
       if (!theme) return;
       const background = hexToHsl(theme.bg);
       const card = hexToHsl(theme.panel);
