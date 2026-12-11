@@ -125,7 +125,7 @@ export default function Layout({ children }) {
         root.style.setProperty("--foreground", text);
         root.style.setProperty("--card-foreground", text);
         root.style.setProperty("--popover-foreground", text);
-        const mutedText = shiftHsl(text, 20, -18);
+        const mutedText = shiftHsl(text, 9, -18);
         if (mutedText) root.style.setProperty("--muted-foreground", mutedText);
         const border = shiftHsl(background, -14);
         if (border) root.style.setProperty("--border", border);
