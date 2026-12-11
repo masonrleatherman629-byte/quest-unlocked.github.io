@@ -1,51 +1,418 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d13"><title>Quest Unlocked Launcher</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d18"><title>Quest Unlocked Launcher</title>
 <style>
-:root{color-scheme:dark;--bg:#0b0d13;--panel:#141821;--line:#282f3c;--muted:#8e98aa;--text:#f4f6fb;--accent:#a5f36b;--purple:#9a8cff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif;min-height:100vh}.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}.side{background:var(--panel);border-right:1px solid var(--line);padding:26px 16px}.logo{font-weight:900;letter-spacing:.08em;font-size:15px}.logo span{color:var(--accent)}.tag{color:var(--muted);font-size:10px;letter-spacing:.2em;margin:4px 0 34px}.nav{display:grid;gap:6px}.nav a{padding:11px 12px;color:#aeb7c7;text-decoration:none;border-radius:9px}.nav a.active,.nav a:hover{background:#222a37;color:white}.sidefoot{position:sticky;top:90vh;color:var(--muted);font-size:11px}.main{padding:28px clamp(18px,4vw,54px);max-width:1400px;width:100%;margin:auto}.bar{display:flex;justify-content:space-between;align-items:center;gap:16px}.chip{border:1px solid var(--line);padding:7px 11px;border-radius:99px;color:var(--muted);font-size:12px}.hero{margin:52px 0 30px;padding:35px;border:1px solid #343a49;border-radius:22px;background:radial-gradient(ellipse at 85% 10%,#3c3868 0,transparent 38%),linear-gradient(120deg,#202a39,#171c28)}.eyebrow{font-size:10px;letter-spacing:.24em;color:var(--accent);font-weight:800}.hero h1{font-size:clamp(32px,5vw,54px);line-height:1.03;margin:12px 0}.hero p{color:#bac4d5;max-width:540px}.search{width:min(390px,100%);padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:white;outline:none}.sectionhead{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:30px 0 14px}.sectionhead h2{font-size:18px;margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.game{border:1px solid var(--line);background:var(--panel);border-radius:15px;overflow:hidden}.cover{height:125px;background:linear-gradient(135deg,#29364d,#171c28);display:grid;place-items:center;color:#b7c3d7;font-size:28px}.info{padding:14px}.info h3{margin:0 0 4px;font-size:15px}.info p{margin:0;color:var(--muted);font-size:12px;min-height:36px}.actions{display:flex;gap:7px;margin-top:13px}.btn{border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:var(--panel);color:white;cursor:pointer;font-size:12px}.btn.primary{background:var(--accent);border-color:var(--accent);color:#12170e;font-weight:800}.empty{color:var(--muted);padding:24px;border:1px dashed var(--line);border-radius:14px}.note{font-size:12px;color:var(--muted);margin-top:18px}.boot{position:fixed;inset:0;background:#090b11;z-index:5;display:grid;place-items:center;animation:fadeout .8s 1.8s forwards}.bootinner{text-align:center;animation:rise 1.1s ease both}.orb{width:72px;height:72px;border:2px solid #35432d;border-top-color:var(--accent);border-radius:50%;margin:0 auto 22px;animation:spin 1s linear infinite;box-shadow:0 0 40px #a5f36330}.bootname{font-weight:900;letter-spacing:.18em}.bootname span{color:var(--accent)}.bootline{height:2px;width:180px;background:#252c36;margin:18px auto;overflow:hidden}.bootline:after{content:"";display:block;width:35%;height:100%;background:var(--accent);animation:load 1.4s ease forwards}@keyframes spin{to{transform:rotate(360deg)}}@keyframes load{to{width:100%}}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@keyframes fadeout{to{opacity:0;visibility:hidden;pointer-events:none}}@media(max-width:700px){.app{grid-template-columns:1fr}.side{padding:16px;border-right:0;border-bottom:1px solid var(--line)}.tag{margin-bottom:12px}.nav{display:flex;overflow:auto}.sidefoot{display:none}.hero{margin-top:25px;padding:24px}.bar{align-items:stretch;flex-direction:column}}
-.download-tray{position:fixed;right:18px;bottom:18px;width:min(390px,calc(100vw - 36px));z-index:20;background:#111927;border:1px solid #354158;border-radius:14px;padding:14px;box-shadow:0 18px 60px #0009;display:none}.download-tray.open{display:block}.download-row{padding:9px 0;border-top:1px solid #293244}.progress{height:6px;background:#293244;border-radius:99px;overflow:hidden;margin:8px 0}.progress span{display:block;height:100%;background:var(--accent);width:0}.download-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
-.launch-overlay{position:fixed;inset:0;z-index:50;background:#080b12ed;display:none;place-items:center;backdrop-filter:blur(14px)}.launch-overlay.show{display:grid}.launch-box{text-align:center;min-width:260px;padding:36px;border:1px solid #38445c;border-radius:20px;background:#141b29;box-shadow:0 24px 90px #000b}.launch-orbit{width:82px;height:82px;border:3px solid #2e3b50;border-top-color:var(--accent);border-right-color:var(--accent);border-radius:50%;margin:0 auto 22px;animation:orbit .9s linear infinite}.launch-mark{font-size:27px;font-weight:900;letter-spacing:.12em;color:var(--accent)}@keyframes orbit{to{transform:rotate(360deg)}}
+:root{color-scheme:dark;--bg:#090d18;--panel:#121a2a;--panel2:#182134;--line:#27354b;--muted:#8b95a7;--text:#eef2f8;--accent:#7f9cff;--side:232px}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+img{display:block}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2a3448;border-radius:99px;border:3px solid transparent;background-clip:content-box}::-webkit-scrollbar-track{background:transparent}
+.app{display:grid;grid-template-columns:var(--side) minmax(0,1fr);height:100vh;overflow:hidden}
+.app>*{min-height:0}
+.rail{display:flex;flex-direction:column;gap:2px;padding:16px 12px 12px;background:var(--panel);border-right:1px solid var(--line);overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 18px}
+.mark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(140deg,var(--accent),#6fe0bf);color:#07110a;font-weight:900;font-size:17px}
+.brandname{font-size:12px;font-weight:800;letter-spacing:.1em}
+.brandname span{color:var(--accent)}
+.brandsub{color:var(--muted);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.navlabel{padding:12px 10px 6px;color:var(--muted);font-size:9.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.navitem{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border-radius:8px;color:var(--muted);font-size:12.5px;font-weight:500;text-align:left;transition:background .12s,color .12s}
+.navitem svg{width:16px;height:16px;flex-shrink:0}
+.navitem:hover{background:var(--panel2);color:var(--text)}
+.navitem.active{background:var(--panel2);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+.navitem.active svg{color:var(--accent)}
+.navitem .badge{margin-left:auto;min-width:19px;padding:0 5px;height:17px;border-radius:99px;background:var(--panel2);color:var(--muted);font-size:10px;display:grid;place-items:center}
+.navitem.active .badge{background:var(--accent);color:#0a0f1a;font-weight:700}
+.railfoot{margin-top:auto;padding:14px 6px 2px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.devchip{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;min-width:0}
+.devdot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.devchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace{display:grid;grid-template-rows:54px minmax(0,1fr) 28px;min-width:0;min-height:0;overflow:hidden}
+.topbar{display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+.title{font-size:14px;font-weight:700;white-space:nowrap;min-width:96px}
+.searchwrap{position:relative;flex:1;max-width:420px;margin-left:8px}
+.searchwrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--muted)}
+.search{width:100%;height:32px;padding:0 12px 0 31px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:12.5px;outline:none}
+.search:focus{border-color:var(--accent)}
+.search::placeholder{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:12px;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:#3a4a66}
+.btn svg{width:14px;height:14px}
+.btn.primary{background:var(--accent);border-color:transparent;color:#0a1020}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:none}
+.btn.icon{width:32px;padding:0}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.spacer{flex:1}
+.content{overflow:auto;padding:18px 20px 26px;min-width:0}
+.viewhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:2px 0 14px}
+.viewhead h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.viewhead p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.count{color:var(--muted);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.section{margin-top:24px}
+.section:first-child{margin-top:0}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.sectionhead h2{margin:0;font-size:13.5px;font-weight:700}
+.sectionhead a,.linkbtn{color:var(--accent);font-size:11.5px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:16px 14px}
+.tile{position:relative;display:block;width:100%;text-align:left;cursor:pointer;outline:none}
+.cover{position:relative;aspect-ratio:3/4;border-radius:9px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+.cover img{width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.tile:hover .cover,.tile:focus-visible .cover{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tile:hover .cover img{transform:scale(1.04)}
+.fallback{display:grid;place-items:center;width:100%;height:100%;font-size:28px;font-weight:900;letter-spacing:.02em;color:#0a1020}
+.tile .overlay{position:absolute;inset:auto 0 0;padding:26px 8px 8px;background:linear-gradient(transparent,#000c);display:flex;opacity:0;transition:opacity .15s}
+.tile:hover .overlay,.tile:focus-within .overlay{opacity:1}
+.tile .overlay .btn{width:100%;height:29px;font-size:11px}
+.pill{position:absolute;top:7px;left:7px;padding:2px 7px;border-radius:99px;background:#000a;color:var(--accent);font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;backdrop-filter:blur(6px)}
+.tile .name{margin-top:7px;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .sub{color:var(--muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tiles.list{grid-template-columns:1fr;gap:6px}
+.tiles.list .tile{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.tiles.list .tile:hover{border-color:var(--accent)}
+.tiles.list .cover{width:40px;height:52px;aspect-ratio:auto;border:0}
+.tiles.list .cover .fallback{font-size:15px}
+.tiles.list .name{margin:0}
+.tiles.list .overlay{display:none}
+.tiles.list .rowact{display:flex;gap:6px}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:34px 18px;text-align:center;color:var(--muted);font-size:12.5px}
+.empty strong{display:block;color:var(--text);font-size:13.5px;margin-bottom:4px}
+.empty .btn{margin-top:12px}
+.panel{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .grow{min-width:0;flex:1}
+.row .rname{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .rmeta{color:var(--muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .num{color:var(--muted);font-size:10.5px;white-space:nowrap}
+.bar{height:5px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:6px}
+.bar span{display:block;height:100%;background:var(--accent);width:0}
+.themecards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.themecard{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);text-align:left}
+.themecard:hover{border-color:#3a4a66}
+.themecard.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.swatch{width:26px;height:26px;border-radius:6px;flex-shrink:0}
+.themecard b{display:block;font-size:12px}
+.themecard small{color:var(--muted);font-size:10.5px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.stat{padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.stat label{display:block;color:var(--muted);font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.stat b{display:block;margin-top:4px;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
+.note{color:var(--muted);font-size:11.5px;line-height:1.6}
+.detail{position:fixed;top:0;right:0;bottom:0;width:min(380px,94vw);background:var(--panel);border-left:1px solid var(--line);z-index:30;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .18s ease;box-shadow:-20px 0 60px #0007}
+.detail.open{transform:none}
+.detail .dcover{position:relative;height:170px;background:var(--panel2);flex-shrink:0}
+.detail .dcover img{width:100%;height:100%;object-fit:cover}
+.detail .dcover .fallback{font-size:44px}
+.detail .dclose{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:8px;background:#000a;color:#fff;display:grid;place-items:center;backdrop-filter:blur(6px)}
+.detail .dbody{padding:14px 16px 20px;overflow:auto}
+.detail h2{margin:0;font-size:17px;font-weight:700;line-height:1.25}
+.detail .dmeta{color:var(--muted);font-size:11px;margin-top:3px}
+.detail .dtext{font-size:12px;line-height:1.6;color:#c3cbd9;margin:12px 0 0;white-space:pre-line;max-height:150px;overflow:auto}
+.detail .dacts{display:flex;flex-direction:column;gap:7px;margin-top:16px}
+.detail .dacts .btn{height:36px;justify-content:flex-start;padding:0 12px}
+.detail .dbadge{display:inline-block;margin-top:10px;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.detail .dbadge.on{color:var(--accent);border-color:var(--accent)}
+.statusbar{display:flex;align-items:center;gap:14px;padding:0 14px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:10.5px;letter-spacing:.04em;overflow:hidden;white-space:nowrap}
+.statusbar>span{overflow:hidden;text-overflow:ellipsis}
+.statusbar .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;margin-right:6px}
+.tray{position:fixed;right:14px;bottom:38px;width:min(360px,calc(100vw - 28px));z-index:25;background:var(--panel);border:1px solid var(--line);border-radius:11px;box-shadow:0 18px 50px #000a;display:none;overflow:hidden}
+.tray.open{display:block}
+.tray header{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700}
+.tray .rows{max-height:240px;overflow:auto}
+.tray .row .btn{height:26px;font-size:11px;padding:0 9px}
+.boot{position:fixed;inset:0;z-index:60;background:var(--bg);display:grid;place-items:center;transition:opacity .35s}
+.boot.hide{opacity:0;pointer-events:none}
+.bootinner{text-align:center}
+.orb{width:44px;height:44px;border:2px solid var(--panel2);border-top-color:var(--accent);border-radius:50%;margin:0 auto 16px;animation:spin .9s linear infinite}
+.bootname{font-size:12px;font-weight:800;letter-spacing:.22em}
+.bootname span{color:var(--accent)}
+.bootline{width:120px;height:2px;background:var(--panel2);margin:16px auto 10px;overflow:hidden}
+.bootline::after{content:"";display:block;width:40%;height:100%;background:var(--accent);animation:load 1s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.launch-overlay{position:fixed;inset:0;z-index:50;background:#05080fdd;display:none;place-items:center;backdrop-filter:blur(10px)}
+.launch-overlay.show{display:grid}
+.launch-box{min-width:260px;text-align:center;padding:32px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 24px 80px #000b}
+.launch-orbit{width:54px;height:54px;border:2px solid var(--panel2);border-top-color:var(--accent);border-right-color:var(--accent);border-radius:50%;margin:0 auto 18px;animation:spin .9s linear infinite}
+.launch-box h2{margin:0;font-size:15px}
+.launch-box p{margin:6px 0 0;color:var(--muted);font-size:11.5px}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .rail{flex-direction:row;align-items:center;gap:4px;padding:8px;border-right:0;border-bottom:1px solid var(--line);overflow:auto;scrollbar-width:none}
+  .rail::-webkit-scrollbar{display:none}
+  .brand{padding:0 8px 0 2px}.brandname,.brandsub,.navlabel,.railfoot{display:none}
+  .navitem{width:auto;height:32px;padding:0 10px}.navitem .badge{display:none}
+  .workspace{grid-template-rows:50px minmax(0,1fr) 26px}
+  .topbar{padding:0 10px;gap:6px}.title{display:none}#addGame span,#scanSteam span{display:none}
+  .content{padding:14px}
+  .statusbar #statusCount{display:none}
+}
 </style></head><body>
-<div class="boot"><div class="bootinner"><div class="orb"></div><div class="bootname">QUEST <span>UNLOCKED</span></div><div class="bootline"></div><div style="color:#8994a7;font-size:11px;letter-spacing:.16em">INITIALIZING LIBRARY</div></div></div>
-<div class="app"><aside class="side"><div class="logo">QUEST <span>UNLOCKED</span></div><div class="tag">GAME LIBRARY</div><nav class="nav"><a class="active" href="#library">⌂ &nbsp; Library</a><a href="#installed">▣ &nbsp; Installed</a><a href="#performance">◉ &nbsp; Performance</a><a href="https://quest-unlocked.github.io/extensions/">⌘ &nbsp; Extension Store</a><a href="#settings">⚙ &nbsp; Settings</a></nav><div class="sidefoot">Native desktop launcher</div></aside>
-<main class="main"><div class="bar"><span class="chip" id="device">Checking device…</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="addGame">＋ Add installed game</button><button class="btn" id="scanSteam" style="display:none">↻ Scan Steam</button><button class="btn" id="addMacApp" style="display:none">＋ Add .app</button><a class="btn" href="https://quest-unlocked.github.io/extensions/">Browse extensions</a><a class="btn primary" href="https://github.com/quest-unlocked/quest-unlocked.github.io/releases/latest">Download desktop app ↗</a></div></div>
-<section class="hero"><div class="eyebrow">YOUR GAMES. YOUR WAY.</div><h1>One library.<br>Every game.</h1><p>Your games, your hardware, your setup. Keep locally installed games together, launch them from one library, and explore the Quest Unlocked catalogue.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><a class="btn primary" href="#installed">Open my library</a><a class="btn" href="https://quest-unlocked.github.io/extensions/">Explore add-ons</a></div></section>
-<div class="bar" style="margin-bottom:18px;flex-wrap:wrap"><span class="chip">Launcher appearance</span><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn" data-launch-theme="midnight">🌌 Midnight</button><button class="btn" data-launch-theme="aurora">🌈 Aurora</button><button class="btn" data-launch-theme="ember">🔥 Ember</button></div></div>
-<div class="bar"><input id="search" class="search" placeholder="Search your library…"><span class="chip" id="count">Loading catalogue</span></div>
-<div class="sectionhead" id="installed"><h2>Installed on this device</h2><span class="chip" id="localCount">Native app required</span></div><div class="grid" id="localGames"><div class="empty">Open the desktop launcher to add and launch games installed on this computer.</div></div><div class="sectionhead" id="library"><h2>Discover games</h2><span class="chip">Quest Unlocked catalogue</span></div><div class="grid" id="games"><div class="empty">Loading games from Quest Unlocked…</div></div>
-<div class="sectionhead" id="performance"><h2>System profile</h2></div><div class="grid" id="systemProfile"><div class="empty">System details are available in the native desktop app.</div></div><div class="empty" style="margin-top:12px">FPS estimates will use your detected CPU, GPU, memory, and community benchmark results. No made-up FPS numbers: estimates will include a confidence range when enough benchmark data exists.</div>
-<div class="sectionhead" id="extensions"><h2>Customize your launcher</h2><a class="chip" href="https://quest-unlocked.github.io/extensions/">Open Extension Store ↗</a></div><div class="empty">Browse and install themes, plugins, and community extensions from the built-in Quest Unlocked Extension Store.</div>
-<div class="sectionhead" id="settings"><h2>Platform support</h2></div><div class="empty">Desktop: Windows, macOS and Linux. Mobile/headsets: Android and Meta Quest require separate native builds and device-specific launch permissions. This browser preview cannot launch installed apps or inspect local files.</div>
-<p class="note">Desktop features include a local library, Steam library scanning, direct downloads with progress, executable launching, and hardware detection. Accurate FPS estimates need matching community benchmark data. Android and Meta Quest builds, background updates, and a sandboxed native plugin runtime are still being developed.</p>
-</main></div>
-<aside id="downloadsTray" class="download-tray"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Downloads</strong><button class="btn" id="closeDownloads">Hide</button></div><div id="downloadRows"><p class="count">Your downloads will appear here.</p></div></aside>
-<div id="launchOverlay" class="launch-overlay"><div class="launch-box"><div class="launch-orbit"></div><div class="launch-mark">QUEST UNLOCKED</div><h2 id="launchTitle">Launching game</h2><p id="launchStatus" style="color:#aab6ca">Starting on this device…</p></div></div>
+<div class="boot" id="boot"><div class="bootinner"><div class="orb"></div><div class="bootname">QUEST <span>UNLOCKED</span></div><div class="bootline"></div></div></div>
+
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><div class="mark">◐</div><div><div class="brandname">QUEST <span>UNLOCKED</span></div><div class="brandsub">Game launcher</div></div></div>
+    <div class="navlabel">Library</div>
+    <button class="navitem active" data-view="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg> Home</button>
+    <button class="navitem" data-view="installed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg> Installed <span class="badge" id="navInstalled">0</span></button>
+    <button class="navitem" data-view="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Discover</button>
+    <button class="navitem" data-view="downloads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg> Downloads <span class="badge" id="navDownloads">0</span></button>
+    <div class="navlabel">More</div>
+    <button class="navitem" data-view="extensions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3v4M15 3v4"/><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 12h6"/></svg> Extensions</button>
+    <button class="navitem" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg> Settings</button>
+    <div class="railfoot">
+      <div class="devchip"><span class="devdot"></span><span id="device">Checking device…</span></div>
+      <div class="devchip"><span style="width:7px"></span><span id="appVersion">Quest Unlocked Launcher</span></div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="title" id="viewTitle">Library</div>
+      <div class="searchwrap" id="searchWrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="search" class="search" placeholder="Search games…" autocomplete="off"></div>
+      <div class="spacer"></div>
+      <button class="btn icon" id="gridToggle" title="Switch layout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+      <button class="btn" id="scanSteam" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/></svg><span>Scan Steam</span></button>
+      <button class="btn" id="addMacApp" style="display:none">＋ <span>.app</span></button>
+      <button class="btn primary" id="addGame">＋ <span>Add game</span></button>
+    </header>
+
+    <main class="content" id="content"></main>
+
+    <footer class="statusbar">
+      <span><i class="dot"></i><span id="statusDevice">Device</span></span>
+      <span id="statusCount">0 games</span>
+      <span class="spacer"></span>
+      <button id="downloadsToggle" style="color:inherit">Downloads <span id="statusDownloads">0</span></button>
+      <span id="statusConnection">Catalogue</span>
+    </footer>
+  </div>
+</div>
+
+<aside class="detail" id="detail"></aside>
+
+<aside class="tray" id="tray"><header><span>Downloads</span><button class="btn ghost" id="trayClose">Hide</button></header><div class="rows" id="trayRows"><div class="row"><div class="grow"><div class="rmeta">No active downloads.</div></div></div></div></aside>
+
+<div class="launch-overlay" id="launchOverlay"><div class="launch-box"><div class="launch-orbit"></div><h2 id="launchTitle">Launching game</h2><p id="launchStatus">Starting on this device…</p></div></div>
+
 <script>
-const launcherThemes={midnight:{bg:"#090d18",panel:"#121a2a",line:"#27354b",accent:"#7f9cff"},aurora:{bg:"#100d1b",panel:"#21182d",line:"#3d3153",accent:"#72e0c0"},ember:{bg:"#15100d",panel:"#241a16",line:"#49362b",accent:"#ffb45f"}};
-function applyLauncherTheme(name){const theme=launcherThemes[name]||launcherThemes.midnight;const root=document.documentElement;Object.entries(theme).forEach(([key,value])=>root.style.setProperty("--"+key,value));localStorage.setItem("qu-launcher-theme",name);document.querySelectorAll("[data-launch-theme]").forEach(b=>b.classList.toggle("primary",b.dataset.launchTheme===name))}
-document.querySelectorAll("[data-launch-theme]").forEach(b=>b.addEventListener("click",()=>applyLauncherTheme(b.dataset.launchTheme)));applyLauncherTheme(localStorage.getItem("qu-launcher-theme")||"midnight");
 const API="https://quest-unlocked-github-io.questunlocked-login.workers.dev";
+const SITE="https://quest-unlocked.github.io";
 const native=!!window.__TAURI__?.core?.invoke;
 const invoke=(name,args={})=>window.__TAURI__.core.invoke(name,args);
-let games=[],localGames=[];
-const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function safeWebUrl(raw){try{const u=new URL(raw);return u.protocol==="https:"?u.href:""}catch{return ""}}
-function isDirectFile(url){try{return /\.(zip|exe|msi|dmg|pkg|apk|appimage|tar|gz|7z|rar|bin|sh)$/i.test(new URL(url).pathname)}catch{return false}}
-function renderCloud(){const term=document.getElementById("search").value.toLowerCase();const shown=games.filter(g=>[g.title,g.developer,g.description].join(" ").toLowerCase().includes(term));document.getElementById("count").textContent=shown.length+" titles";document.getElementById("games").innerHTML=shown.length?shown.map(g=>{const url=safeWebUrl(g.download_url||(g.mirrors||[]).find(m=>m.url)?.url);const image=safeWebUrl(g.image_url);return '<article class="game"><div class="cover">'+(image?'<img src="'+esc(image)+'" alt="" style="width:100%;height:100%;object-fit:cover">':'◈')+'</div><div class="info"><h3>'+esc(g.title)+'</h3><p>'+esc(g.developer||g.description||"Quest Unlocked game")+'</p><div class="actions"><a class="btn" href="https://quest-unlocked.github.io/games/'+encodeURIComponent(g.id)+'/">View game</a>'+(url?(isDirectFile(url)?'<button class="btn primary" data-download="'+esc(g.id)+'">⬇ Download</button>':'<a class="btn primary" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open download ↗</a>'):'<button class="btn" disabled title="No download link is listed for this game">No file listed</button>')+'</div></div></article>'}).join(''):'<div class="empty">No matching games found.</div>';document.querySelectorAll("[data-download]").forEach(b=>b.onclick=()=>startDownload(games.find(g=>g.id===b.dataset.download)));}
-function renderLocal(){document.getElementById("localCount").textContent=localGames.length+" installed";document.getElementById("localGames").innerHTML=localGames.length?localGames.map(g=>'<article class="game"><div class="cover">🎮</div><div class="info"><h3>'+esc(g.title)+'</h3><p title="'+esc(g.path)+'">'+esc(g.path)+'</p><div class="actions"><button class="btn primary" data-launch="'+esc(g.id)+'">▶ Launch</button><button class="btn" data-remove="'+esc(g.id)+'">Remove</button></div></div></article>').join(""):'<div class="empty">No local games added yet. Choose “Add installed game” to add a game executable from this computer.</div>';
-document.querySelectorAll("[data-launch]").forEach(b=>b.onclick=async()=>{b.disabled=true;const game=localGames.find(g=>g.id===b.dataset.launch);document.getElementById("launchTitle").textContent="Launching "+(game?.title||"game");document.getElementById("launchStatus").textContent="Starting on this device…";document.getElementById("launchOverlay").classList.add("show");b.textContent="Launching…";try{await invoke("launch_local_game",{id:b.dataset.launch});document.getElementById("launchStatus").textContent="Your game is opening";b.textContent="Launched ✓";setTimeout(()=>document.getElementById("launchOverlay").classList.remove("show"),1100)}catch(e){document.getElementById("launchStatus").textContent=String(e);setTimeout(()=>document.getElementById("launchOverlay").classList.remove("show"),2200);b.textContent="▶ Launch"}finally{setTimeout(()=>{b.disabled=false},1100)}});
-document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=async()=>{try{localGames=await invoke("remove_local_game",{id:b.dataset.remove});renderLocal()}catch(e){alert(String(e))}});
-}
-async function addGame(){if(!native){alert("Adding and launching local games requires the Quest Unlocked desktop app. The website preview cannot access files on your device.");return}try{const path=await window.__TAURI__.dialog.open({multiple:false,directory:false,filters:[{name:"Game executable",extensions:["exe","sh","bin","x86_64","AppImage"]}]});if(!path)return;const filename=path.split(/[\\/]/).pop().replace(/\.[^.]+$/,"");localGames=await invoke("add_local_game",{title:filename||"My game",path});renderLocal()}catch(e){alert("Could not add this game: "+String(e))}}
-document.getElementById("addGame").addEventListener("click",addGame);document.getElementById("scanSteam").style.display=native?"inline-block":"none";document.getElementById("scanSteam").addEventListener("click",async()=>{const b=document.getElementById("scanSteam");b.disabled=true;b.textContent="Scanning…";try{const before=localGames.length;localGames=await invoke("scan_steam_games");renderLocal();b.textContent="Steam scanned ✓";alert("Steam scan complete. "+Math.max(0,localGames.length-before)+" games added to your Quest Unlocked library.")}catch(e){alert("Steam scan failed: "+String(e));b.textContent="↻ Scan Steam"}finally{b.disabled=false}});
-const activeDownloads=new Map();
-function drawDownloads(){const tray=document.getElementById("downloadsTray");const rows=[...activeDownloads.values()];tray.classList.toggle("open",rows.length>0);document.getElementById("downloadRows").innerHTML=rows.map(d=>{const pct=d.total?Math.min(100,Math.round(d.downloaded/d.total*100)):0;const size=n=>n>=1073741824?(n/1073741824).toFixed(2)+" GB":n>=1048576?(n/1048576).toFixed(1)+" MB":(n/1024).toFixed(0)+" KB";const runnable=d.path&&/\.(exe|appimage|sh|bin)$/i.test(d.path);return '<div class="download-row"><strong>'+esc(d.title)+'</strong><div class="download-meta"><span>'+esc(d.status)+'</span><span>'+(d.total?size(d.downloaded)+" / "+size(d.total):size(d.downloaded))+(d.speed>0?" · "+(d.speed/1048576).toFixed(1)+" MB/s":"")+'</span></div><div class="progress"><span style="width:'+(d.status==="complete"?100:pct)+'%"></span></div>'+(d.error?'<small style="color:#ff9c9c">'+esc(d.error)+'</small>':'')+(d.path?'<small>Saved to '+esc(d.path)+'</small>':'')+(runnable?'<button class="btn primary" data-adddownload="'+esc(d.id)+'">Add &amp; launch</button>':'')+'</div>'}).join("");document.querySelectorAll("[data-adddownload]").forEach(b=>b.onclick=async()=>{const d=activeDownloads.get(b.dataset.adddownload);try{localGames=await invoke("add_local_game",{title:d.title,path:d.path});renderLocal();const added=localGames.find(g=>g.path===d.path);if(!added)throw Error("The downloaded file was not added to your library.");document.getElementById("launchTitle").textContent="Launching "+d.title;document.getElementById("launchStatus").textContent="Starting the downloaded game…";document.getElementById("launchOverlay").classList.add("show");await invoke("launch_local_game",{id:added.id});document.getElementById("launchStatus").textContent="Your game is opening";b.textContent="Launched ✓";b.disabled=true;setTimeout(()=>document.getElementById("launchOverlay").classList.remove("show"),1200)}catch(e){alert("Could not add file: "+String(e))}})}
-async function startDownload(g){if(!g)return;const url=g.download_url||(g.mirrors||[]).find(m=>m.url)?.url;if(!url)return;if(!native){window.open(url,"_blank","noopener");return}try{const id=await invoke("download_game",{id:g.id,title:g.title,url});activeDownloads.set(id,{title:g.title,downloaded:0,total:null,status:"Starting"});drawDownloads()}catch(e){alert("Could not start download: "+String(e))}}
-document.getElementById("closeDownloads").onclick=()=>document.getElementById("downloadsTray").classList.remove("open");
-if(native&&window.__TAURI__?.event?.listen){window.__TAURI__.event.listen("download-progress",event=>{const d=event.payload;const previous=activeDownloads.get(d.id);const now=Date.now();const elapsed=previous?.updatedAt?(now-previous.updatedAt)/1000:0;const speed=elapsed>0?Math.max(0,d.downloaded-(previous?.downloaded||0))/elapsed:0;activeDownloads.set(d.id,{...d,speed,updatedAt:now});drawDownloads()})}
+const el={content:document.getElementById("content"),search:document.getElementById("search"),detail:document.getElementById("detail"),tray:document.getElementById("tray"),trayRows:document.getElementById("trayRows"),overlay:document.getElementById("launchOverlay"),viewTitle:document.getElementById("viewTitle")};
+const state={view:"library",games:[],local:[],search:"",mode:"grid",selected:null,device:null};
+const THEMES={midnight:{bg:"#090d18",panel:"#121a2a",panel2:"#182134",line:"#27354b",accent:"#7f9cff",label:"Midnight"},aurora:{bg:"#0f0d1a",panel:"#1d1729",panel2:"#271f36",line:"#3d3153",accent:"#6fe0bf",label:"Aurora"},ember:{bg:"#140f0c",panel:"#201813",panel2:"#2b2019",line:"#49362b",accent:"#ffb45f",label:"Ember"}};
+function applyTheme(name){const theme=THEMES[name]||THEMES.midnight;const root=document.documentElement;["bg","panel","panel2","line","accent"].forEach(key=>root.style.setProperty("--"+key,theme[key]));try{localStorage.setItem("qu-launcher-theme",name)}catch(e){}state.theme=name;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("active",b.dataset.theme===name))}
+const esc=s=>String(s===undefined||s===null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function safeWebUrl(raw){try{const u=new URL(raw);return u.protocol==="https:"?u.href:""}catch(e){return ""}}
+function isDirectFile(url){try{return /\.(zip|exe|msi|dmg|pkg|apk|appimage|tar|gz|7z|rar|bin|sh)$/i.test(new URL(url).pathname)}catch(e){return false}}
+function initials(title){return String(title||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?"}
+function hue(text){let hash=0;for(const ch of String(text||""))hash=(hash*31+ch.charCodeAt(0))%360;return hash}
+function cover(game){const image=safeWebUrl(game.image_url);if(image)return '<img src="'+esc(image)+'" alt="" loading="lazy">';const h=hue(game.title);return '<div class="fallback" style="background:linear-gradient(150deg,hsl('+h+' 58% 62%),hsl('+((h+52)%360)+' 55% 44%))">'+esc(initials(game.title))+'</div>'}
+function when(seconds){if(!seconds)return "";const date=new Date(seconds*1000);return date.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}
+function localSub(game){return game.path.startsWith("steam://")?"Steam library":"Local game"}
+function cloudSub(game){return [game.developer,game.version&&"v"+game.version].filter(Boolean).join(" · ")||"Quest Unlocked"}
+function matches(game){const term=state.search.trim().toLowerCase();if(!term)return true;return [game.title,game.developer,game.description].join(" ").toLowerCase().includes(term)}
+function cloudUrl(game){return safeWebUrl(game.download_url||(game.mirrors||[]).find(m=>m.url)?.url)}
+function gamePage(game){return SITE+"/games/"+encodeURIComponent(game.id)+"/"}
 
-if(native && /Mac/i.test(navigator.userAgent)){const mac=document.getElementById("addMacApp");mac.style.display="inline-block";mac.onclick=async()=>{try{const path=await window.__TAURI__.dialog.open({multiple:false,directory:true});if(!path)return;if(!path.endsWith(".app"))throw Error("Select a .app application bundle.");localGames=await invoke("add_local_game",{title:path.split("/").pop().replace(/\\.app$/,""),path});renderLocal()}catch(e){alert(String(e))}}}
-document.getElementById("search").addEventListener("input",renderCloud);
-document.getElementById("device").textContent=native?"Native desktop launcher":/Android/i.test(navigator.userAgent)?"Android browser":/Mac/i.test(navigator.userAgent)?"macOS browser":/Win/i.test(navigator.userAgent)?"Windows browser":/Linux/i.test(navigator.userAgent)?"Linux browser":"Browser preview";
-if(native){document.getElementById("localCount").textContent="Loading…";invoke("list_local_games").then(rows=>{localGames=rows;renderLocal()}).catch(e=>{document.getElementById("localGames").innerHTML='<div class="empty">Could not load local library: '+esc(e)+'</div>'});invoke("get_device_info").then(d=>{document.getElementById("systemProfile").innerHTML='<article class="game"><div class="info"><p>OPERATING SYSTEM</p><h3>'+esc(d.os)+'</h3></div></article><article class="game"><div class="info"><p>PROCESSOR</p><h3>'+esc(d.cpu)+'</h3></div></article><article class="game"><div class="info"><p>GRAPHICS</p><h3>'+esc(d.gpu)+'</h3></div></article><article class="game"><div class="info"><p>MEMORY</p><h3>'+esc(d.memory_gb)+' GB RAM</h3></div></article><article class="game"><div class="info"><p>LOGICAL CORES</p><h3>'+esc(d.logical_cores)+'</h3></div></article>'}).catch(()=>{})}
-fetch(API+"/api/entities/Game?sort=-created_date&limit=500").then(r=>{if(!r.ok)throw Error("API unavailable");return r.json()}).then(d=>{games=(d.items||[]).filter(g=>g.status!=="Archived");renderCloud()}).catch(()=>{document.getElementById("games").innerHTML='<div class="empty">Could not connect to the Quest Unlocked catalogue. Try again later.</div>';document.getElementById("count").textContent="Offline"});
+function tile(kind,game){const local=kind==="local";const label=local?"▶ Play":(cloudUrl(game)?(isDirectFile(cloudUrl(game))?"⬇ Download":"Open"):"View game");
+  return '<div class="tile" role="button" tabindex="0" data-select="'+esc(game.id)+'" data-kind="'+kind+'"><div class="cover">'+cover(game)+(local?'<span class="pill">Installed</span>':"")+'<div class="overlay"><button class="btn primary" data-'+(local?"launch":"get")+'="'+esc(game.id)+'">'+label+'</button></div></div><div class="name">'+esc(game.title)+'</div><div class="sub">'+esc(local?localSub(game):cloudSub(game))+'</div></div>'}
+function rowTile(kind,game){const local=kind==="local";const url=cloudUrl(game);const label=local?"▶ Play":(url?"Download":"View game");return '<div class="tile" role="button" tabindex="0" data-select="'+esc(game.id)+'" data-kind="'+kind+'"><div class="cover">'+cover(game)+'</div><div style="min-width:0"><div class="name">'+esc(game.title)+'</div><div class="sub">'+esc(local?game.path:cloudSub(game))+'</div></div><div class="rowact"><button class="btn primary" data-'+(local?"launch":"get")+'="'+esc(game.id)+'">'+label+'</button>'+(local?'<button class="btn" data-remove="'+esc(game.id)+'">Remove</button>':"")+"</div></div>"}
+function grid(list,kind){if(!list.length)return "";if(state.mode==="list")return '<div class="tiles list">'+list.map(g=>rowTile(kind,g)).join("")+"</div>";return '<div class="tiles">'+list.map(g=>tile(kind,g)).join("")+"</div>"}
+
+const views={
+  library(){
+    const local=state.local.filter(matches),cloud=state.games.filter(matches),parts=[];
+    parts.push('<div class="viewhead"><div><h1>Your library</h1><p>Everything you own, on every device.</p></div><span class="count">'+state.local.length+' installed</span></div>');
+    if(local.length)parts.push('<section class="section"><div class="sectionhead"><h2>Continue playing</h2><button class="linkbtn" data-view="installed">See all</button></div>'+grid(local,"local")+"</section>");
+    else if(native)parts.push('<section class="section"><div class="empty"><strong>No games installed yet</strong>Add a game from this PC, or scan your Steam library.<div><button class="btn primary" data-addgame>＋ Add game</button> <button class="btn" data-scansteam>↻ Scan Steam</button></div></div></section>');
+    parts.push('<section class="section"><div class="sectionhead"><h2>Quest Unlocked catalogue</h2><button class="linkbtn" data-view="discover">Browse all</button></div>'+(cloud.length?grid(cloud.slice(0,18),"cloud"):'<div class="empty"><strong>Nothing here yet</strong>No games match your search.</div>')+"</section>");
+    return parts.join("");
+  },
+  installed(){
+    const list=state.local.filter(matches);
+    let body=grid(list,"local");
+    if(!list.length)body='<div class="empty"><strong>'+(native?"No games installed yet":"Desktop app required")+'</strong>'+(native?"Add a game from this PC, or scan your Steam library.":"Installing and launching local games needs the Quest Unlocked desktop app. This browser preview cannot open files on your device.")+'<div>'+(native?'<button class="btn primary" data-addgame>＋ Add game</button> <button class="btn" data-scansteam>↻ Scan Steam</button>':'<a class="btn primary" href="https://github.com/quest-unlocked/quest-unlocked.github.io/releases/latest">Download desktop app ↗</a>')+"</div></div>";
+    return '<div class="viewhead"><div><h1>Installed</h1><p>Games on this computer, ready to launch.</p></div><span class="count">'+list.length+' games</span></div>'+body;
+  },
+  discover(){
+    const list=state.games.filter(matches);
+    return '<div class="viewhead"><div><h1>Discover</h1><p>Builds and games published on Quest Unlocked.</p></div><span class="count">'+list.length+' titles</span></div>'+(list.length?grid(list,"cloud"):'<div class="empty"><strong>No matching games</strong>Try another search.</div>');
+  },
+  downloads(){
+    const rows=[...downloads.values()];
+    return '<div class="viewhead"><div><h1>Downloads</h1><p>Files this launcher saved to your computer.</p></div><span class="count">'+rows.length+' active</span></div>'+(rows.length?'<div class="panel">'+rows.map(downloadRow).join("")+"</div>":'<div class="empty"><strong>No active downloads</strong>Pick a game in Discover and press Download.</div>');
+  },
+  extensions(){
+    return '<div class="viewhead"><div><h1>Extensions</h1><p>Themes and add-ons for your launcher and the website.</p></div></div>'+
+      '<section class="section"><div class="sectionhead"><h2>Launcher theme</h2></div><div class="themecards">'+Object.entries(THEMES).map(([key,t])=>'<button class="themecard'+(state.theme===key?" active":"")+'" data-theme="'+key+'"><span class="swatch" style="background:linear-gradient(135deg,'+t.panel+','+t.accent+')"></span><span><b>'+t.label+'</b><small>Launcher colours</small></span></button>').join("")+"</div></section>"+
+      '<section class="section"><div class="sectionhead"><h2>Extension Store</h2></div><div class="panel"><div class="row"><div class="grow"><div class="rname">Community themes and add-ons</div><div class="rmeta">Install themes for the website and launcher from the store.</div></div><a class="btn" href="'+SITE+'/extensions/">Open store ↗</a></div></div></section>';
+  },
+  settings(){
+    const d=state.device;
+    const stats=d?'<div class="statgrid">'+[["Operating system",d.os],["Processor",d.cpu],["Graphics",d.gpu],["Memory",d.memory_gb+" GB RAM"],["Logical cores",d.logical_cores]].map(([label,value])=>'<div class="stat"><label>'+esc(label)+'</label><b>'+esc(value)+'</b></div>').join("")+"</div>":'<div class="empty"><strong>System details need the desktop app</strong>The browser preview cannot read your hardware.</div>';
+    return '<div class="viewhead"><div><h1>Settings</h1><p>This computer and launcher information.</p></div></div>'+
+      '<section class="section"><div class="sectionhead"><h2>System profile</h2></div>'+stats+"</section>"+
+      '<section class="section"><div class="sectionhead"><h2>Launcher theme</h2></div><div class="themecards">'+Object.entries(THEMES).map(([key,t])=>'<button class="themecard'+(state.theme===key?" active":"")+'" data-theme="'+key+'"><span class="swatch" style="background:linear-gradient(135deg,'+t.panel+','+t.accent+')"></span><span><b>'+t.label+'</b><small>Launcher colours</small></span></button>').join("")+"</div></section>"+
+      '<section class="section"><div class="sectionhead"><h2>About</h2></div><div class="panel"><div class="row"><div class="grow"><div class="rname">Quest Unlocked Launcher</div><div class="rmeta">'+(native?"Desktop build":"Browser preview")+' · version 0.1.0</div></div><a class="btn" href="https://github.com/quest-unlocked/quest-unlocked.github.io/releases/latest">Releases ↗</a></div><div class="row"><div class="grow"><div class="rmeta">Desktop builds run on Windows, macOS and Linux. Local game launching, Steam scanning and direct downloads work in the desktop app only.</div></div></div></div></section>';
+  }
+};
+
+function render(){
+  document.querySelectorAll(".navitem").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));
+  el.viewTitle.textContent={library:"Library",installed:"Installed",discover:"Discover",downloads:"Downloads",extensions:"Extensions",settings:"Settings"}[state.view];
+  el.content.innerHTML=views[state.view]();
+  el.content.scrollTop=0;
+  document.getElementById("searchWrap").style.display=["extensions","settings"].includes(state.view)?"none":"";
+  document.getElementById("navInstalled").textContent=state.local.length;
+  document.getElementById("navDownloads").textContent=downloads.size;
+  document.getElementById("statusDownloads").textContent=downloads.size;
+  document.getElementById("statusCount").textContent=state.local.length+" installed · "+state.games.length+" in catalogue";
+  renderDetail();
+  drawTray();
+}
+
+function renderDetail(){
+  if(!state.selected){el.detail.classList.remove("open");el.detail.innerHTML="";return}
+  const {kind,id}=state.selected;
+  const game=kind==="local"?state.local.find(g=>g.id===id):state.games.find(g=>g.id===id);
+  if(!game){state.selected=null;return renderDetail()}
+  const url=cloudUrl(game);
+  const acts=kind==="local"
+    ? '<button class="btn primary" data-launch="'+esc(game.id)+'">▶ Play</button><button class="btn" data-remove="'+esc(game.id)+'">Remove from library</button>'
+    : (url?'<button class="btn primary" data-get="'+esc(game.id)+'">'+(isDirectFile(url)?"⬇ Download":"↗ Open download")+'</button>':"")+'<a class="btn" href="'+esc(gamePage(game))+'" target="_blank" rel="noopener">Game page ↗</a>';
+  el.detail.innerHTML='<div class="dcover">'+cover(game)+'<button class="dclose" data-close-detail>✕</button></div><div class="dbody"><h2>'+esc(game.title)+'</h2><div class="dmeta">'+esc(kind==="local"?game.path:cloudSub(game))+'</div><span class="dbadge'+(kind==="local"?" on":"")+'">'+(kind==="local"?"Installed on this PC":"Quest Unlocked")+'</span><p class="dtext">'+esc(kind==="local"?"Added "+when(game.added_at)+". Launch it from here. If the file moves, remove it and add it again.":(game.description||"No description yet."))+'</p><div class="dacts">'+acts+"</div></div>";
+  el.detail.classList.add("open");
+}
+
+const downloads=new Map();
+function size(n){if(!n)return "0 KB";if(n>=1073741824)return (n/1073741824).toFixed(2)+" GB";if(n>=1048576)return (n/1048576).toFixed(1)+" MB";return Math.round(n/1024)+" KB"}
+function downloadRow(d){
+  const pct=d.total?Math.min(100,Math.round(d.downloaded/d.total*100)):(d.status==="complete"?100:0);
+  const runnable=d.path&&/\.(exe|appimage|sh|bin)$/i.test(d.path);
+  return '<div class="row"><div class="grow"><div class="rname">'+esc(d.title)+'</div><div class="rmeta">'+esc(d.status)+(d.speed>0?" · "+(d.speed/1048576).toFixed(1)+" MB/s":"")+" · "+size(d.downloaded)+(d.total?" / "+size(d.total):"")+"</div>"+(d.error?'<div class="rmeta" style="color:#ff9c9c">'+esc(d.error)+"</div>":"")+(d.path?'<div class="rmeta">Saved to '+esc(d.path)+"</div>":"")+'<div class="bar"><span style="width:'+pct+'%"></span></div></div>'+(runnable?'<button class="btn primary" data-adddownload="'+esc(d.id)+'">Add &amp; launch</button>':"")+"</div>";
+}
+function drawTray(){
+  const rows=[...downloads.values()];
+  el.tray.classList.toggle("open",rows.length>0&&!el.tray.dataset.closed);
+  el.trayRows.innerHTML=rows.length?rows.map(downloadRow).join(""):'<div class="row"><div class="grow"><div class="rmeta">No active downloads.</div></div></div>';
+  document.getElementById("statusDownloads").textContent=downloads.size;
+  document.getElementById("navDownloads").textContent=downloads.size;
+  if(state.view==="downloads")el.content.innerHTML=views.downloads();
+}
+
+function launchOverlay(title,status){document.getElementById("launchTitle").textContent=title;document.getElementById("launchStatus").textContent=status;el.overlay.classList.add("show")}
+function hideOverlay(delay){setTimeout(()=>el.overlay.classList.remove("show"),delay)}
+
+async function launchGame(id,button){
+  const game=state.local.find(g=>g.id===id);
+  if(!native){alert("Launching games needs the Quest Unlocked desktop app. The browser preview cannot start programs.");return}
+  launchOverlay("Launching "+(game?.title||"game"),"Starting on this device…");
+  const label=button?button.textContent:null;
+  if(button){button.disabled=true;button.textContent="Launching…"}
+  try{await invoke("launch_local_game",{id});document.getElementById("launchStatus").textContent="Your game is opening";if(button)button.textContent="Launched ✓";hideOverlay(1100)}
+  catch(e){document.getElementById("launchStatus").textContent=String(e);hideOverlay(2400);if(button)button.textContent=label}
+  finally{if(button)setTimeout(()=>{button.disabled=false},1100)}
+}
+async function removeGame(id){
+  try{state.local=await invoke("remove_local_game",{id});if(state.selected&&state.selected.id===id)state.selected=null;render()}
+  catch(e){alert(String(e))}
+}
+async function addGame(){
+  if(!native){alert("Adding local games needs the Quest Unlocked desktop app. The browser preview cannot read files on your device.");return}
+  try{
+    const path=await window.__TAURI__.dialog.open({multiple:false,directory:false,filters:[{name:"Game executable",extensions:["exe","sh","bin","x86_64","AppImage"]}]});
+    if(!path)return;
+    const title=path.split(/[\\/]/).pop().replace(/\.[^.]+$/,"");
+    state.local=await invoke("add_local_game",{title:title||"My game",path});
+    state.view="installed";render();
+  }catch(e){alert("Could not add this game: "+String(e))}
+}
+async function scanSteam(){
+  const button=document.getElementById("scanSteam");
+  if(!native){alert("Steam scanning needs the Quest Unlocked desktop app.");return}
+  button.disabled=true;const label=button.querySelector("span");if(label)label.textContent="Scanning…";
+  try{const before=state.local.length;state.local=await invoke("scan_steam_games");render();alert("Steam scan complete. "+Math.max(0,state.local.length-before)+" games added.")}
+  catch(e){alert("Steam scan failed: "+String(e))}
+  finally{button.disabled=false;if(label)label.textContent="Scan Steam"}
+}
+async function startDownload(game){
+  if(!game)return;
+  const url=cloudUrl(game);
+  if(!url){window.open(gamePage(game),"_blank","noopener");return}
+  if(!native){window.open(url,"_blank","noopener");return}
+  try{const id=await invoke("download_game",{id:game.id,title:game.title,url});downloads.set(id,{id,title:game.title,downloaded:0,total:null,status:"Starting"});el.tray.dataset.closed="";drawTray()}
+  catch(e){alert("Could not start download: "+String(e))}
+}
+async function addDownloaded(id){
+  const d=downloads.get(id);if(!d)return;
+  try{
+    state.local=await invoke("add_local_game",{title:d.title,path:d.path});
+    const added=state.local.find(g=>g.path===d.path);
+    if(!added)throw new Error("The downloaded file was not added to your library.");
+    render();launchGame(added.id,null);
+  }catch(e){alert("Could not add file: "+String(e))}
+}
+
+document.addEventListener("click",event=>{
+  const themeBtn=event.target.closest("[data-theme]");
+  if(themeBtn){applyTheme(themeBtn.dataset.theme);return}
+  const viewBtn=event.target.closest("[data-view]");
+  if(viewBtn){state.view=viewBtn.dataset.view;state.search="";el.search.value="";render();return}
+  if(event.target.closest("[data-close-detail]")){state.selected=null;renderDetail();return}
+  if(event.target.closest("#trayClose")){el.tray.classList.remove("open");el.tray.dataset.closed="1";return}
+  if(event.target.closest("#downloadsToggle")){el.tray.dataset.closed="";el.tray.classList.toggle("open");drawTray();return}
+  if(event.target.closest("#gridToggle")){state.mode=state.mode==="grid"?"list":"grid";render();return}
+  if(event.target.closest("#addGame")||event.target.closest("[data-addgame]")){addGame();return}
+  if(event.target.closest("#scanSteam")||event.target.closest("[data-scansteam]")){scanSteam();return}
+  const launch=event.target.closest("[data-launch]");
+  if(launch){launchGame(launch.dataset.launch,launch);return}
+  const get=event.target.closest("[data-get]");
+  if(get){startDownload(state.games.find(g=>g.id===get.dataset.get));return}
+  const remove=event.target.closest("[data-remove]");
+  if(remove){removeGame(remove.dataset.remove);return}
+  const add=event.target.closest("[data-adddownload]");
+  if(add){addDownloaded(add.dataset.adddownload);return}
+  const tileEl=event.target.closest("[data-select]");
+  if(tileEl){state.selected={kind:tileEl.dataset.kind,id:tileEl.dataset.select};renderDetail();return}
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){state.selected=null;renderDetail();el.tray.classList.remove("open")}
+  if(event.key==="Enter"&&event.target.matches("[data-select]")){state.selected={kind:event.target.dataset.kind,id:event.target.dataset.select};renderDetail()}
+});
+el.search.addEventListener("input",()=>{state.search=el.search.value;el.content.innerHTML=views[state.view]()});
+
+if(native&&window.__TAURI__?.event?.listen){window.__TAURI__.event.listen("download-progress",event=>{
+  const d=event.payload;const previous=downloads.get(d.id);const now=Date.now();
+  const elapsed=previous?.updatedAt?(now-previous.updatedAt)/1000:0;
+  const speed=elapsed>0?Math.max(0,d.downloaded-(previous?.downloaded||0))/elapsed:0;
+  downloads.set(d.id,{...d,speed,updatedAt:now});drawTray();
+})}
+
+function boot(){
+  applyTheme((()=>{try{return localStorage.getItem("qu-launcher-theme")||"midnight"}catch(e){return"midnight"}})());
+  document.getElementById("device").textContent=native?"Desktop app":/Android/i.test(navigator.userAgent)?"Android browser":/Mac/i.test(navigator.userAgent)?"macOS browser":/Win/i.test(navigator.userAgent)?"Windows browser":/Linux/i.test(navigator.userAgent)?"Linux browser":"Browser preview";
+  document.getElementById("statusDevice").textContent=native?"Desktop app connected":"Browser preview";
+  document.getElementById("appVersion").textContent=native?"Desktop build 0.1.0":"Version 0.1.0";
+  document.getElementById("scanSteam").style.display=native?"inline-flex":"none";
+  render();
+  setTimeout(()=>document.getElementById("boot").classList.add("hide"),450);
+
+  if(native){
+    invoke("list_local_games").then(rows=>{state.local=rows||[];render()}).catch(e=>{el.content.innerHTML='<div class="empty"><strong>Could not load your library</strong>'+esc(e)+"</div>"});
+    invoke("get_device_info").then(info=>{state.device=info;if(state.view==="settings")render()}).catch(()=>{});
+    if(/Mac/i.test(navigator.userAgent)){
+      const mac=document.getElementById("addMacApp");mac.style.display="inline-flex";
+      mac.onclick=async()=>{try{const path=await window.__TAURI__.dialog.open({multiple:false,directory:true});if(!path)return;if(!path.endsWith(".app"))throw new Error("Select a .app application bundle.");state.local=await invoke("add_local_game",{title:path.split("/").pop().replace(/\.app$/,""),path});state.view="installed";render()}catch(e){alert(String(e))}};
+    }
+  }
+  fetch(API+"/api/entities/Game?sort=-created_date&limit=500").then(r=>{if(!r.ok)throw new Error("API unavailable");return r.json()}).then(data=>{state.games=(data.items||[]).filter(g=>g.status!=="Archived");document.getElementById("statusConnection").textContent="Catalogue online";render()}).catch(()=>{document.getElementById("statusConnection").textContent="Catalogue offline";if(!state.games.length)render()});
+}
+boot();
 </script></body></html>
