@@ -59,13 +59,8 @@ html[data-theme-skin="blade"] header {
 }
 html[data-theme-skin="blade"] header a,
 html[data-theme-skin="blade"] header span,
-html[data-theme-skin="blade"] header nav,
-html[data-theme-skin="blade"] header button {
+html[data-theme-skin="blade"] header nav {
   color: #fff6ef;
-}
-html[data-theme-skin="blade"] header button.bg-primary,
-html[data-theme-skin="blade"] header a.bg-primary {
-  color: #24170f;
 }
 `,
 };
