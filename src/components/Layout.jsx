@@ -7,6 +7,7 @@ import UserAvatar from "@/components/profile/UserAvatar";
 import MoreMenu from "@/components/MoreMenu";
 import ManageChooser from "@/components/ManageChooser";
 import InstallProgressCard from "@/components/quest/InstallProgressCard";
+import BladeRail from "@/components/BladeRail";
 import { useAuth } from "@/lib/AuthContext";
 import { displayName } from "@/lib/identity";
 import useSiteLanguage from "@/hooks/use-site-language";
@@ -48,39 +49,16 @@ function hexToHsl(hex) {
   return Math.round(h * 360) + " " + Math.round(s * 100) + "% " + Math.round(l * 100) + "%";
 }
 
-// A theme can add a little extra styling, not just colours. Blade copies the
-// old Xbox 360 dashboard: an orange top bar and pale glass panels.
-const THEME_SKINS = {
-  blade: `
-html[data-theme-skin="blade"] header {
-  background: linear-gradient(180deg, #d9662f 0%, #b8430f 88%);
-  border-bottom-color: rgba(255, 214, 180, 0.45);
-  box-shadow: 0 10px 26px rgba(122, 42, 10, 0.3);
-}
-html[data-theme-skin="blade"] header a,
-html[data-theme-skin="blade"] header span,
-html[data-theme-skin="blade"] header nav {
-  color: #fff6ef;
-}
-`,
-};
-
+// A theme can add a little extra styling, not just colours. The Blade skin
+// lives in index.css; this only marks the page so the rules apply.
 function applyThemeSkin(skin) {
   const root = document.documentElement;
-  const css = THEME_SKINS[skin] || "";
-  let style = document.getElementById("qu-theme-skin");
-  if (!css) {
-    if (style) style.remove();
+  if (skin) {
+    root.dataset.themeSkin = skin;
+  } else {
     delete root.dataset.themeSkin;
-    return;
+    delete root.dataset.blade;
   }
-  root.dataset.themeSkin = skin;
-  if (!style) {
-    style = document.createElement("style");
-    style.id = "qu-theme-skin";
-    document.head.appendChild(style);
-  }
-  style.textContent = css;
 }
 
 // Move a "h s% l%" color up or down, for text that must stay readable.
@@ -116,12 +94,14 @@ export default function Layout({ children }) {
   const { language, t } = useSiteLanguage();
   const discordUrl = useDiscordUrl();
   const [manageOpen, setManageOpen] = useState(false);
+  const [themeSkin, setThemeSkin] = useState("");
 
   useEffect(() => {
     try {
       const theme = JSON.parse(localStorage.getItem("qu-site-theme") || "null");
       const root = document.documentElement;
       applyThemeSkin(theme?.skin);
+      setThemeSkin(theme?.skin || "");
       if (!theme) return;
       const background = hexToHsl(theme.bg);
       const card = hexToHsl(theme.panel);
@@ -157,6 +137,7 @@ export default function Layout({ children }) {
 
   return (
     <div dir={isRtlLanguage(language) ? "rtl" : "ltr"} className="flex min-h-screen flex-col bg-background">
+      {themeSkin === "blade" && <BladeRail />}
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur">
         <div className="mx-auto w-full max-w-6xl px-5">
           <div className="flex h-16 items-center justify-between gap-3">

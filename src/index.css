@@ -114,3 +114,94 @@
 .hero-drift {
   animation: hero-drift 32s ease-in-out infinite;
 }
+/* Blade theme: the old Xbox 360 dashboard. The active blade colours the whole
+   screen, the blades stack as tabs on the right edge, and cards look like glass. */
+html[data-theme-skin="blade"] {
+  --blade-blade: #3f9c35;
+  --blade-deep: #2a6a22;
+}
+
+html[data-theme-skin="blade"][data-blade="library"] { --blade-blade: #3f9c35; --blade-deep: #2a6a22; }
+html[data-theme-skin="blade"][data-blade="top"] { --blade-blade: #c39a2e; --blade-deep: #8a6a17; }
+html[data-theme-skin="blade"][data-blade="bench"] { --blade-blade: #6c5fb0; --blade-deep: #463a7f; }
+html[data-theme-skin="blade"][data-blade="mods"] { --blade-blade: #2f8f86; --blade-deep: #1d635c; }
+html[data-theme-skin="blade"][data-blade="fav"] { --blade-blade: #3d74b8; --blade-deep: #274f83; }
+html[data-theme-skin="blade"][data-blade="guide"] { --blade-blade: #b4463a; --blade-deep: #7f2c23; }
+html[data-theme-skin="blade"][data-blade="updates"] { --blade-blade: #c9651f; --blade-deep: #8f4310; }
+html[data-theme-skin="blade"][data-blade="requests"] { --blade-blade: #a5558c; --blade-deep: #743763; }
+
+/* The page is the blade itself: one colour, lighter at the top. */
+html[data-theme-skin="blade"] body > div.flex {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--blade-blade) 70%, white) 0%, var(--blade-blade) 42%, var(--blade-deep) 100%) fixed;
+  padding-right: 52px;
+}
+
+html[data-theme-skin="blade"] header {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.02));
+  border-bottom-color: rgba(255, 255, 255, 0.35);
+}
+
+html[data-theme-skin="blade"] header a,
+html[data-theme-skin="blade"] header span,
+html[data-theme-skin="blade"] header nav {
+  color: #ffffff;
+}
+
+html[data-theme-skin="blade"] header button {
+  color: #16210f;
+}
+
+html[data-theme-skin="blade"] .bg-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.56));
+  border-color: rgba(255, 255, 255, 0.72);
+  color: #16210f;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* The blades: silver tabs down the right edge, the active one in its colour. */
+.blade-rail {
+  position: fixed;
+  top: 88px;
+  right: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.blade-tab {
+  width: 40px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 12px;
+  font-weight: 600;
+  color: #243040;
+  text-decoration: none;
+  background: linear-gradient(90deg, #e7eff8, #bfd0e3);
+  border: 1px solid #f8fcff;
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  box-shadow: -8px 2px 16px rgba(10, 25, 45, 0.22);
+  transition: transform 0.18s ease, width 0.18s ease;
+}
+
+.blade-tab:hover {
+  width: 46px;
+}
+
+.blade-tab[data-active="true"] {
+  width: 46px;
+  color: #ffffff;
+  background: linear-gradient(90deg, var(--blade-blade), var(--blade-deep));
+  box-shadow: -10px 2px 22px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 767px) {
+  .blade-rail { display: none; }
+  html[data-theme-skin="blade"] body > div.flex { padding-right: 0; }
+}
