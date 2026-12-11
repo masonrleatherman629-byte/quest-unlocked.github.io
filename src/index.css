@@ -171,16 +171,21 @@ html[data-theme-skin="blade"] header button {
   color: #16210f;
 }
 
-/* The dashboard has no top menu; the blades are the menu. */
+/* The blades are the menu, so the top links step aside. More and Manage stay. */
 @media (min-width: 1024px) {
-  html[data-theme-skin="blade"] header nav { display: none; }
+  html[data-theme-skin="blade"] header nav a[href] { display: none; }
 }
 
 /* One glass panel holds the page, like a dashboard blade. */
 html[data-theme-skin="blade"] .blade-panel {
-  margin: 10px auto 92px;
+  margin: 8px auto 86px;
   width: 100%;
   max-width: 1180px;
+  height: calc(100vh - 152px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 90, 60, 0.45) transparent;
   padding: 22px clamp(14px, 2vw, 26px) 26px;
   border-radius: 26px;
   border: 2px solid rgba(255, 255, 255, 0.92);
