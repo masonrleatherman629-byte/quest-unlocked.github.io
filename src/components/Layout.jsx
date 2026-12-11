@@ -48,6 +48,14 @@ function hexToHsl(hex) {
   return Math.round(h * 360) + " " + Math.round(s * 100) + "% " + Math.round(l * 100) + "%";
 }
 
+// Move a "h s% l%" color up or down, for text that must stay readable.
+function shiftHsl(hsl, lightDelta, saturationDelta = 0) {
+  if (!hsl) return null;
+  const [h, s, l] = hsl.replace(/%/g, "").split(" ").map(Number);
+  const clamp = (value) => Math.max(0, Math.min(100, Math.round(value)));
+  return h + " " + clamp(s + saturationDelta) + "% " + clamp(l + lightDelta) + "%";
+}
+
 const linkClass = "rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground";
 const activeClass = { className: "text-foreground" };
 
@@ -94,6 +102,17 @@ export default function Layout({ children }) {
         root.style.setProperty("--accent", accent);
         root.style.setProperty("--ring", accent);
         root.style.setProperty("--sidebar-primary", accent);
+      }
+      // A light theme gives its own text color, so the words stay readable.
+      const text = hexToHsl(theme.text);
+      if (text) {
+        root.style.setProperty("--foreground", text);
+        root.style.setProperty("--card-foreground", text);
+        root.style.setProperty("--popover-foreground", text);
+        const mutedText = shiftHsl(text, 32, -12);
+        if (mutedText) root.style.setProperty("--muted-foreground", mutedText);
+        const border = shiftHsl(background, -14);
+        if (border) root.style.setProperty("--border", border);
       }
     } catch {
       // The stored theme is unreadable; keep the default colors.
