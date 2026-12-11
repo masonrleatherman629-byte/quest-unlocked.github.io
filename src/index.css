@@ -114,31 +114,51 @@
 .hero-drift {
   animation: hero-drift 32s ease-in-out infinite;
 }
-/* Blade theme: the old Xbox 360 dashboard. The active blade colours the whole
-   screen, the blades stack as tabs on the right edge, and cards look like glass. */
+/* Blade theme: a copy of the old Xbox 360 dashboard. The active blade colours
+   the whole screen, the blades stack as silver tabs on the right edge, the
+   content sits in one glass panel, and a status bar runs along the bottom. */
 html[data-theme-skin="blade"] {
   --blade-blade: #3f9c35;
   --blade-deep: #2a6a22;
 }
 
-html[data-theme-skin="blade"][data-blade="library"] { --blade-blade: #3f9c35; --blade-deep: #2a6a22; }
-html[data-theme-skin="blade"][data-blade="top"] { --blade-blade: #c39a2e; --blade-deep: #8a6a17; }
-html[data-theme-skin="blade"][data-blade="bench"] { --blade-blade: #6c5fb0; --blade-deep: #463a7f; }
-html[data-theme-skin="blade"][data-blade="mods"] { --blade-blade: #2f8f86; --blade-deep: #1d635c; }
-html[data-theme-skin="blade"][data-blade="fav"] { --blade-blade: #3d74b8; --blade-deep: #274f83; }
-html[data-theme-skin="blade"][data-blade="guide"] { --blade-blade: #b4463a; --blade-deep: #7f2c23; }
-html[data-theme-skin="blade"][data-blade="updates"] { --blade-blade: #c9651f; --blade-deep: #8f4310; }
-html[data-theme-skin="blade"][data-blade="requests"] { --blade-blade: #a5558c; --blade-deep: #743763; }
+html[data-theme-skin="blade"][data-blade="library"] { --blade-blade: #3f9c35; --blade-deep: #235c1c; }
+html[data-theme-skin="blade"][data-blade="top"] { --blade-blade: #c39a2e; --blade-deep: #7d5f12; }
+html[data-theme-skin="blade"][data-blade="bench"] { --blade-blade: #6c5fb0; --blade-deep: #3f3478; }
+html[data-theme-skin="blade"][data-blade="mods"] { --blade-blade: #2f8f86; --blade-deep: #1a5a54; }
+html[data-theme-skin="blade"][data-blade="fav"] { --blade-blade: #3d74b8; --blade-deep: #244a7c; }
+html[data-theme-skin="blade"][data-blade="guide"] { --blade-blade: #b4463a; --blade-deep: #77261f; }
+html[data-theme-skin="blade"][data-blade="updates"] { --blade-blade: #c9651f; --blade-deep: #8a3f0d; }
+html[data-theme-skin="blade"][data-blade="requests"] { --blade-blade: #a5558c; --blade-deep: #6e3259; }
 
-/* The page is the blade itself: one colour, lighter at the top. */
+/* The screen itself: the blade colour, a light sweep at the top left, and a
+   darker floor, like the dashboard background. */
+html[data-theme-skin="blade"] body { background: var(--blade-deep); }
+
+html[data-theme-skin="blade"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(75% 60% at 12% -12%, rgba(255, 255, 255, 0.55), transparent 62%),
+    radial-gradient(90% 70% at 88% 108%, rgba(0, 0, 0, 0.38), transparent 60%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.12) 0%, transparent 38%),
+    linear-gradient(180deg, var(--blade-blade) 0%, var(--blade-deep) 100%);
+}
+
 html[data-theme-skin="blade"] body > div.flex {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--blade-blade) 70%, white) 0%, var(--blade-blade) 42%, var(--blade-deep) 100%) fixed;
-  padding-right: 52px;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  padding-left: 22px;
+  padding-right: 96px;
 }
 
 html[data-theme-skin="blade"] header {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.02));
-  border-bottom-color: rgba(255, 255, 255, 0.35);
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, 0.22);
 }
 
 html[data-theme-skin="blade"] header a,
@@ -151,57 +171,151 @@ html[data-theme-skin="blade"] header button {
   color: #16210f;
 }
 
-html[data-theme-skin="blade"] .bg-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.56));
-  border-color: rgba(255, 255, 255, 0.72);
-  color: #16210f;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+/* The dashboard has no top menu; the blades are the menu. */
+@media (min-width: 1024px) {
+  html[data-theme-skin="blade"] header nav { display: none; }
 }
+
+/* One glass panel holds the page, like a dashboard blade. */
+html[data-theme-skin="blade"] .blade-panel {
+  margin: 10px auto 92px;
+  width: 100%;
+  max-width: 1180px;
+  padding: 22px clamp(14px, 2vw, 26px) 26px;
+  border-radius: 26px;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.66));
+  box-shadow:
+    0 26px 60px rgba(0, 0, 0, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -18px 40px rgba(0, 0, 0, 0.06);
+  color: #16210f;
+}
+
+html[data-theme-skin="blade"] .blade-panel .bg-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(246, 249, 244, 0.82));
+  border-color: rgba(255, 255, 255, 0.9);
+  color: #16210f;
+  box-shadow: 0 8px 20px rgba(20, 40, 20, 0.14), inset 0 1px 0 #ffffff;
+}
+
+html[data-theme-skin="blade"] footer { display: none; }
 
 /* The blades: silver tabs down the right edge, the active one in its colour. */
 .blade-rail {
   position: fixed;
-  top: 88px;
+  top: 92px;
   right: 0;
   z-index: 25;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   align-items: flex-end;
 }
 
 .blade-tab {
-  width: 40px;
-  height: clamp(56px, 9vh, 100px);
+  width: 68px;
+  height: clamp(62px, 9.4vh, 132px);
   display: flex;
   align-items: center;
   justify-content: center;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  color: #243040;
+  letter-spacing: 0.02em;
+  color: #22303f;
   text-decoration: none;
-  background: linear-gradient(90deg, #e7eff8, #bfd0e3);
-  border: 1px solid #f8fcff;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 42%),
+    linear-gradient(90deg, #eaf1f9, #bccde0 78%, #9fb4cb);
+  border: 1px solid #fbfdff;
   border-right: 0;
-  border-radius: 12px 0 0 12px;
-  box-shadow: -8px 2px 16px rgba(10, 25, 45, 0.22);
-  transition: transform 0.18s ease, width 0.18s ease;
+  border-radius: 18px 0 0 18px;
+  box-shadow: -10px 3px 18px rgba(8, 22, 40, 0.28);
+  transition: width 0.18s ease;
 }
 
-.blade-tab:hover {
-  width: 46px;
-}
+.blade-tab:hover { width: 76px; }
 
 .blade-tab[data-active="true"] {
-  width: 46px;
+  width: 76px;
   color: #ffffff;
-  background: linear-gradient(90deg, var(--blade-blade), var(--blade-deep));
-  box-shadow: -10px 2px 22px rgba(0, 0, 0, 0.35);
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(90deg, color-mix(in srgb, var(--blade-blade) 78%, white), var(--blade-blade) 62%, var(--blade-deep));
+  box-shadow: -12px 3px 26px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* The blade you are on, shown on the left edge, as the dashboard does. */
+.blade-edge {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 24;
+  width: 40px;
+  height: 46vh;
+  display: grid;
+  place-items: center;
+  writing-mode: vertical-rl;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  color: rgba(255, 255, 255, 0.92);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--blade-blade) 82%, white), var(--blade-blade) 55%, var(--blade-deep));
+  border-radius: 0 16px 16px 0;
+  box-shadow: 8px 0 20px rgba(0, 0, 0, 0.25), inset -1px 0 0 rgba(255, 255, 255, 0.4);
+}
+
+/* The bottom bar: Sign out on the left, Select on the right. */
+.blade-status {
+  position: fixed;
+  left: 0;
+  right: 96px;
+  bottom: 0;
+  z-index: 26;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  font-size: 13px;
+  color: #ffffff;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.45));
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+.blade-status-item { display: flex; align-items: center; gap: 8px; }
+
+.blade-key {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+  color: #10240c;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #b9d9a8 60%, #6f9c55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+
+.blade-key-x {
+  color: #ffffff;
+  background: radial-gradient(circle at 35% 30%, #cfe3ff, #4b83d6 60%, #1d4f9c);
+}
+
+.blade-key-a {
+  color: #12300b;
+  background: radial-gradient(circle at 35% 30%, #eefcd8, #8fd15c 60%, #4c8a28);
 }
 
 @media (max-width: 767px) {
-  .blade-rail { display: none; }
-  html[data-theme-skin="blade"] body > div.flex { padding-right: 0; }
+  .blade-rail, .blade-edge, .blade-status { display: none; }
+  html[data-theme-skin="blade"] body > div.flex { padding-left: 0; padding-right: 0; }
+  html[data-theme-skin="blade"] .blade-panel { border-radius: 18px; padding: 14px 12px 18px; }
 }

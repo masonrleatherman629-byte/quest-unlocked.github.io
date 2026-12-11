@@ -215,8 +215,10 @@ export default function Layout({ children }) {
       </header>
 
       <main className="flex-1">
-        <InstallProgressCard />
-        {children}
+        <div className={themeSkin === "blade" ? "blade-panel" : undefined}>
+          <InstallProgressCard />
+          {children}
+        </div>
       </main>
 
       <ManageChooser open={manageOpen} onOpenChange={setManageOpen} user={user} />

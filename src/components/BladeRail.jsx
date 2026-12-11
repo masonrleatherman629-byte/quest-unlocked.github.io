@@ -30,17 +30,34 @@ export default function BladeRail() {
   }, [active.key]);
 
   return (
-    <nav className="blade-rail" aria-label="Blades">
-      {BLADES.map((blade) => (
-        <Link
-          key={blade.to}
-          to={blade.to}
-          className="blade-tab"
-          data-active={blade.key === active.key ? "true" : "false"}
-        >
-          <span>{blade.label}</span>
-        </Link>
-      ))}
-    </nav>
+    <>
+      <div className="blade-edge" aria-hidden="true">
+        {active.label}
+      </div>
+
+      <nav className="blade-rail" aria-label="Blades">
+        {BLADES.map((blade) => (
+          <Link
+            key={blade.to}
+            to={blade.to}
+            className="blade-tab"
+            data-active={blade.key === active.key ? "true" : "false"}
+          >
+            <span>{blade.label}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="blade-status" aria-hidden="true">
+        <span className="blade-status-item">
+          <i className="blade-key blade-key-x">✕</i>
+          Sign out
+        </span>
+        <span className="blade-status-item">
+          Select
+          <i className="blade-key blade-key-a">A</i>
+        </span>
+      </div>
+    </>
   );
 }
